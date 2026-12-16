@@ -65,6 +65,9 @@ export default [
   },
   {
     files: ['**/*.mjs'],
-    languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser, Motor: 'readonly' },
+    },
   },
 ];

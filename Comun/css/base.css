@@ -545,7 +545,7 @@ dialog button small {
 #pruebas-btn {
   position: absolute;
   left: 14px;
-  top: 104px;
+  top: 112px;
   min-height: 32px;
   padding: 2px 10px;
   font-size: 13px;
@@ -557,9 +557,9 @@ dialog button small {
   position: absolute;
   left: 10px;
   right: 10px;
-  top: 140px;
+  top: 148px;
   max-width: 420px;
-  max-height: calc(100% - 150px);
+  max-height: calc(100% - 158px);
   overflow-y: auto;
   background: var(--pan);
   border: 2px solid #6b5a50;

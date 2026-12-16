@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "node --test \"pruebas/*.test.js\" \"Fase1/**/pruebas/*.test.js\"",
     "test:navegador": "node --test pruebas/navegador/recorrido.test.mjs",
+    "equilibrio": "node herramientas/equilibrio.js",
     "comprueba": "npm run formato:comprueba && npm run lint && npm test"
   },
   "engines": {

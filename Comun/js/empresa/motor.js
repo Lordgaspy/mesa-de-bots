@@ -808,7 +808,7 @@ const Motor = (() => {
       e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 55) / 12, 0, 100);
     if (e.departamentos)
       e.investigacion += Math.round(
-        5 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
+        15 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
       );
     let aviso = '';
     if (e.deuda && e.caja > e.deuda * 2) {

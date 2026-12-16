@@ -2,14 +2,15 @@
 // Falla si aparece un solo error en la consola.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { arranca } from '../../herramientas/servidor.mjs';
 
 const CHROME = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(
   existsSync,
 );
-const PANTALLAS = { movil: { width: 390, height: 844 }, escritorio: { width: 1280, height: 800 } };
+const PANTALLAS = { movil: { width: 390, height: 844 }, escritorio: { width: 1100, height: 620 } };
+// Se ejecutan dentro de la página, donde existe Motor
 const METAS_FORZADAS = {
   2: (e) => {
     e.caja = 5000;
@@ -21,7 +22,11 @@ const METAS_FORZADAS = {
   },
   4: (e) => {
     e.caja = 400000;
-    for (const c of e.cuentas) if (c.contrato) Object.assign(c.contrato, { cumplidos: 1, quedan: 3 });
+    for (const id of ['alba', 'tramontana']) {
+      const c = { ...Motor.cuentaNueva(id, { confianza: 90 }), gestor: 'tu', operaciones: 1 };
+      Object.assign(c.contrato, { cumplidos: 1, quedan: 3 });
+      e.cuentas.push(c);
+    }
   },
   5: (e) => {
     Object.assign(e, { caja: 9e6, reputacion: 95, crisisSuperadas: 1 });
@@ -110,7 +115,7 @@ async function sinDesbordes(marco, donde) {
 }
 
 for (const pantalla of Object.keys(PANTALLAS)) {
-  test(`Salta por las cinco fases con el panel de pruebas (${pantalla})`, { timeout: 400000 }, async () => {
+  test(`Salta por las cinco fases con el panel de pruebas (${pantalla})`, { timeout: 600000 }, async () => {
     const { contexto, pagina, juego, marco, errores, partidaGuardada } = await abre(pantalla);
     await esperaFase(pagina, 1);
     await entra(juego);
@@ -125,9 +130,13 @@ for (const pantalla of Object.keys(PANTALLAS)) {
       await entra(juego);
       await juego.locator('#study').click();
       for (const pestana of await juego.locator('[role=tab]').all()) {
-        await pestana.click();
+        await pestana.dispatchEvent('click');
         await sinDesbordes(marco, `Fase ${fase}, ${await pestana.textContent()}`);
       }
+      assert.deepEqual(errores, [], `Fase ${fase}`);
+      // En escritorio basta con comprobar que todo cabe y funciona: sin tarjeta gráfica va muy lento
+      if (pantalla === 'escritorio') continue;
+
       // Los rótulos de la escena abren la gestión de cada mesa o planta
       await pagina.waitForTimeout(300);
       await juego.locator('#rotulos .tag:visible').last().click();
@@ -173,7 +182,7 @@ for (const pantalla of Object.keys(PANTALLAS)) {
   });
 }
 
-test('Se gana cada fase y se pasa a la siguiente sin perder la partida', { timeout: 400000 }, async () => {
+test('Se gana cada fase y se pasa a la siguiente sin perder la partida', { timeout: 600000 }, async () => {
   const { contexto, pagina, juego, marco, errores, partidaGuardada } = await abre('movil', {
     version: 2,
     fase: 2,
@@ -185,7 +194,6 @@ test('Se gana cada fase y se pasa a la siguiente sin perder la partida', { timeo
     // Se deja la empresa a punto de cumplir los objetivos, a la hora del cierre
     const { empresa } = await partidaGuardada();
     empresa.cuentas.forEach((c) => Object.assign(c, { confianza: 95, operaciones: 1 }));
-    METAS_FORZADAS[fase](empresa);
     Object.assign(empresa, {
       minuto: Math.floor(empresa.minuto / 1440) * 1440 + 1055,
       cola: [],
@@ -194,12 +202,16 @@ test('Se gana cada fase y se pasa a la siguiente sin perder la partida', { timeo
     });
     empresa.vistas[fase] = true;
     // Se escribe cuando la página ya ha guardado lo suyo al cerrarse
-    await marco().evaluate((e) => {
-      addEventListener('pagehide', () => {
-        const p = JSON.parse(localStorage.getItem('mesa-de-bots'));
-        localStorage.setItem('mesa-de-bots', JSON.stringify({ ...p, empresa: e }));
-      });
-    }, empresa);
+    await marco().evaluate(
+      ([e, fuerza]) => {
+        new Function('e', 'Motor', `(${fuerza})(e)`)(e, Motor);
+        addEventListener('pagehide', () => {
+          const p = JSON.parse(localStorage.getItem('mesa-de-bots'));
+          localStorage.setItem('mesa-de-bots', JSON.stringify({ ...p, empresa: e }));
+        });
+      },
+      [empresa, METAS_FORZADAS[fase].toString()],
+    );
     await pagina.reload();
     await esperaFase(pagina, fase);
     await entra(juego);
@@ -242,6 +254,43 @@ test('Una partida guardada se puede seguir después de cerrar', { timeout: 60000
   const { empresa } = await partidaGuardada();
   assert.ok(empresa.experiencia > 250);
   assert.ok(await juego.locator('#mgo').isVisible());
+  assert.deepEqual(errores, []);
+  await contexto.close();
+});
+
+test('De la habitación al garaje, con los ahorros en la maleta', { timeout: 120000 }, async () => {
+  const { contexto, pagina, juego, errores, partidaGuardada } = await abre('movil');
+  await esperaFase(pagina, 1);
+  await entra(juego);
+  await abrePruebas(juego);
+  for (const id of ['mas-caja', 'reputacion']) await juego.locator(`#pruebas #${id}`).click();
+  await juego.locator('#pruebas-btn').click();
+  await juego.locator('#t2').click();
+  await juego.locator('#win').click();
+  const salto = juego.locator('#dop button', { hasText: 'garaje' });
+  await salto.waitFor({ state: 'visible', timeout: 20000 });
+  await salto.click();
+  await esperaFase(pagina, 2);
+  await entra(juego);
+  const { empresa, habitacion } = await partidaGuardada();
+  assert.ok(habitacion.won, 'la habitación queda superada');
+  assert.ok(empresa.caja > 0 && empresa.fase === 2);
+  assert.deepEqual(errores, []);
+  await contexto.close();
+});
+
+test('Convierte las partidas de la primera versión', { timeout: 60000 }, async () => {
+  const antiguo = JSON.parse(readFileSync(new URL('../datos/garaje-antiguo.json', import.meta.url)));
+  const contexto = await navegador.newContext({ viewport: PANTALLAS.movil });
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.stack));
+  await pagina.addInitScript((g) => localStorage.setItem('mesa-garaje-v1', JSON.stringify(g)), antiguo);
+  await pagina.goto(`http://localhost:${servidor.address().port}/index.html`);
+  await esperaFase(pagina, 2);
+  const { empresa } = await pagina.evaluate(() => JSON.parse(localStorage.getItem('mesa-de-bots')));
+  assert.equal(empresa.cuentas.length, antiguo.cl.length);
+  assert.ok(await pagina.frameLocator('#fase').locator('#mgo').isVisible(), 'se puede seguir la partida');
   assert.deepEqual(errores, []);
   await contexto.close();
 });

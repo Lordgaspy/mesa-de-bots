@@ -1,43 +1,96 @@
 # Mesa de bots
 
-Juego de gestión (idle, tycoon y clicker) sobre una oficina de bots de trading.
-Empiezas en tu habitación con 1.000 € ficticios y creces ganando reputación.
+**De tu habitación a una torre financiera, con 1.000 € ficticios y un ordenador viejo.**
 
-**Todo el dinero es ficticio y los precios son simulados.** No es una herramienta de inversión.
+Mesa de bots es un juego de gestión para el navegador, mezcla de tycoon, idle y clicker. Empiezas
+operando solo en tu cuarto. Si la gente confía en ti, llegan los primeros clientes, un equipo,
+los auditores, los fondos con contrato y, al final, un edificio entero que dirigir.
 
-## Fases
+![Las cinco fases del juego](docs/capturas/fases.jpg)
 
-| Carpeta            | Nivel                               | Estado                |
-| ------------------ | ----------------------------------- | --------------------- |
-| `Fase1/habitacion` | Tu habitación                       | Terminada             |
-| `Fase2/garaje`     | El garaje: clientes, socio y gastos | Primera parte jugable |
+La idea que lo mueve es que **ganar dinero no basta**. Cada cliente tolera una pérdida distinta, cada
+operación cuesta, y siempre ves cómo te habría ido si solo hubieras comprado y esperado.
 
-Cada fase tiene su código, su README y sus pruebas. `index.html` es la portada: recuerda en
-qué fase estabas y te lleva de una a otra.
+Todo el dinero es ficticio y los precios son simulados. No es una herramienta de inversión.
 
-## Cómo abrirlo en VS Code
+## Las cinco fases
 
-1. Archivo > Abrir carpeta, y elige `JuegoTradding`.
-2. Terminal > Nuevo terminal, y escribe, sin cambiar de carpeta:
+| Fase                              | Qué haces                                                  | Para pasar                                       |
+| --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ |
+| [1. Habitación](Fase1/habitacion) | Operas tu dinero, estudias y programas tu primer bot       | 100 de reputación                                |
+| [2. Garaje](Fase2/garaje)         | Repartes clientes entre tú, tu equipo y los bots           | 3 clientes contentos y 660 € en caja             |
+| [3. Oficina](Fase3/oficina)       | Contratas especialistas y te preparas para las auditorías  | 2 auditorías limpias, 65 de reputación y 9.000 € |
+| [4. Planta](Fase4/planta)         | Firmas contratos con fondos y nombras jefes que deciden    | 2 fondos en positivo y 75.000 € para el edificio |
+| [5. Torre](Fase5/torre)           | Repartes presupuesto entre seis plantas y pasas una crisis | 20 M€ gestionados, 80 de reputación y una crisis |
+
+## Jugar
+
+Necesitas Java 21 o Node 20. Desde la carpeta del proyecto, con uno de los dos:
 
 ```bash
-jwebserver -p 8000
+jwebserver -p 8000   # incluido con Java 21
+npm run jugar        # con Node
 ```
 
-3. Abre http://localhost:8000 en el navegador. Para parar, Ctrl+C en el terminal.
+Abre <http://localhost:8000>. La partida se guarda sola en el navegador.
 
-`jwebserver` viene incluido con Java 21. Mejor así que con doble clic: algunos navegadores no
-comparten la partida entre las dos fases si abres los archivos directamente.
+## Panel de pruebas
+
+El botón **Pruebas**, arriba a la izquierda, sirve para probar el juego sin jugarlo entero:
+
+- **Saltar a una fase**: carga una empresa de ejemplo ya en marcha. Tu partida se guarda aparte.
+- **Reloj**: x1, x5 o x20, y pasar un día o una semana de golpe.
+- **Provocar**: dinero, experiencia, una noticia, un dilema, una auditoría o una crisis.
+- **Volver a mi partida**: recupera la tuya tal como estaba.
+
+## Cómo está hecho
+
+JavaScript sin frameworks, Three.js para las escenas y Web Audio para la música. Nada se descarga de internet.
+
+```
+index.html              Portada: muestra una fase cada vez
+Comun/
+  js/escena.js          Motor gráfico: cámara, luces, brillo y piezas 3D
+  js/dibujos.js         Personajes pixelados
+  js/sonido.js          Música y efectos
+  js/guardado.js        La partida: un único JSON
+  js/pruebas.js         Panel de pruebas
+  js/empresa/           Fases 2 a 5
+    mercado.js          Precios simulados, detrás de una interfaz
+    datos.js            Clientes, fondos, personas, mejoras y dilemas
+    motor.js            Reglas: Motor.aplica(estado, acción)
+    sala.js             Lo común de las escenas
+    juego.js            La pantalla: pinta el estado y manda acciones
+Fase1/ … Fase5/         El decorado y los textos de cada fase
+pruebas/                Pruebas del motor y recorrido en el navegador
+docs/ESTADO.md          El contrato de datos, campo a campo
+```
+
+Tres decisiones que sostienen el resto:
+
+1. **Las reglas no saben que existe una pantalla.** `Motor.aplica(estado, accion)` devuelve un estado
+   nuevo y nunca toca el que recibe. Con la misma semilla y las mismas acciones, el resultado es idéntico.
+2. **El mercado se puede cambiar.** El motor solo conoce `crea()` y `avanza()`. Hoy detrás hay un
+   simulador; mañana puede haber otra fuente.
+3. **Una sola escena en memoria.** La portada abre cada fase en un marco y, al cambiar, descarga la
+   anterior. En la torre solo se anima la planta elegida.
 
 ## Pruebas
 
 ```bash
-node --test Fase1/habitacion/pruebas/motor.test.js Fase2/garaje/pruebas/motor.test.js
+npm install
+npm run comprueba        # formato, ESLint y pruebas del motor
+npm run test:navegador   # recorre las cinco fases en Chrome, en móvil y en escritorio
+npm run equilibrio       # cuánto dura y cuánto se gana en cada fase
 ```
 
-## Tecnología
+El recorrido en el navegador falla si aparece un solo error en la consola. GitHub ejecuta todo en cada subida.
 
-- JavaScript sin frameworks, HTML y CSS
-- Three.js para la escena 3D
-- Web Audio para el sonido
-- Java 21: por ahora, solo como servidor local
+## Lo siguiente
+
+El estado ya es un JSON serializable pensado para pasar el motor a Java 21, Spring Boot y PostgreSQL.
+En [docs/ESTADO.md](docs/ESTADO.md) están los campos, las acciones y una propuesta de tablas.
+
+## Autor
+
+Hecho por [Lordgaspy](https://github.com/Lordgaspy). Tipografías Pixelify Sans y Nunito (licencia OFL) y Three.js (MIT).

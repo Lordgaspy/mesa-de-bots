@@ -594,7 +594,7 @@ ${bots
     if (TORRE) {
       const d = E.departamentos.investigacion;
       pon('inv', corto(E.investigacion));
-      pon('invd', `La planta 3 genera ${Math.round(5 * d.nivel * (0.6 + 0.4 * d.presupuesto))} cada día.`);
+      pon('invd', `La planta 3 genera ${Math.round(15 * d.nivel * (0.6 + 0.4 * d.presupuesto))} cada día.`);
       for (const id in TECNOLOGIAS) {
         const ya = E.tecnologias.includes(id);
         pon(`te-${id}`, ya ? 'Lista' : corto(TECNOLOGIAS[id].c));
