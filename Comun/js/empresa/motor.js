@@ -1,0 +1,1337 @@
+// MOTOR DE LA EMPRESA (fases 2 a 5).
+// Todo el juego es un objeto JSON, el estado, y una función pura:
+//   Motor.aplica(estado, accion) -> { estado, eventos, error }
+// No cambia el estado que recibe, no toca la pantalla y no usa Math.random: la semilla va en el
+// estado, así que la misma partida con las mismas acciones da siempre el mismo resultado.
+const Motor = (() => {
+  // ---------- Reglas ----------
+  const APERTURA = 510; // 8:30
+  const CIERRE_BOLSA = 1050; // 17:30
+  const FIN_DIA = 1200; // 20:00
+  const CONTENTO = 70; // confianza a partir de la cual un cliente está contento
+  const ALQUILER = { 2: 22, 3: 85, 4: 700, 5: 5200 };
+  const LUZ = { 2: 10, 3: 25, 4: 160, 5: 1200 };
+  const PRESTAMO = { 2: 250, 3: 1500, 4: 12000, 5: 90000 };
+  // Parte del dinero que se invierte: prudente, normal, atrevido. Cuanto más grande es la empresa,
+  // menos arriesga en cada operación
+  const PARTE = { 2: [0.35, 0.65, 1], 3: [0.18, 0.34, 0.6], 4: [0.09, 0.18, 0.34], 5: [0.07, 0.14, 0.26] };
+  const DIAS_AUDITORIA = { 3: 3, 4: 4, 5: 4 };
+  const MAX_CUENTAS = { 2: 4, 3: 6, 4: 7, 5: 12 };
+  const METAS = {
+    2: { contentos: 3, caja: 660 },
+    3: { auditorias: 2, reputacion: 65, caja: 9000 },
+    4: { fondos: 3, caja: 75000 },
+    5: { gestionado: 20e6, reputacion: 80, niveles: 3, crisis: 1 },
+  };
+
+  // ---------- Utilidades ----------
+  const entre = (x, min, max) => Math.min(max, Math.max(min, x));
+  const media = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  const suma = (l, f) => l.reduce((s, x) => s + f(x), 0);
+  // Generador «mulberry32»: cabe en cuatro líneas y es fácil de copiar a Java
+  function azarDe(e) {
+    return () => {
+      e.semilla = (e.semilla + 0x6d2b79f5) | 0;
+      let t = Math.imul(e.semilla ^ (e.semilla >>> 15), 1 | e.semilla);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const elige = (azar, l) => l[Math.floor(azar() * l.length)];
+
+  // ---------- Consultas: leen el estado y no lo cambian ----------
+  const minuto = (e) => e.minuto % 1440;
+  const abierto = (e, id) => mercadoAbierto(id, minuto(e), !!e.compras.sucursal || e.fase === 5);
+  const bolsaAbierta = (e) => minuto(e) >= 540 && minuto(e) < CIERRE_BOLSA;
+  const cuentaDe = (e, id) => e.cuentas.find((c) => c.id === id);
+  const persona = (e, id) => e.equipo.find((p) => p.id === id);
+  const conRol = (e, rol) => e.equipo.find((p) => p.rol === rol && !p.libre);
+  const jefe = (e, area) => e.equipo.find((p) => p.area === area);
+  const esBot = (gestor) => gestor.startsWith('bot');
+  // Una posición larga vale lo que cuesta venderla. Una corta gana cuando el precio baja,
+  // y como mucho se pierde lo que se puso.
+  function valorPosicion(e, id, p) {
+    const bruto = p.unidades * e.mercados[id].precio;
+    return p.lado === 1 ? bruto : Math.max(0, 2 * p.entrada - bruto);
+  }
+  const valor = (e, c) =>
+    c.efectivo + suma(Object.entries(c.posiciones), ([id, p]) => valorPosicion(e, id, p));
+  const hoy = (e, c) => valor(e, c) / c.base - 1;
+  const gestionado = (e) => suma(e.cuentas, (c) => valor(e, c));
+  const contentos = (e) => e.cuentas.filter((c) => c.confianza >= CONTENTO).length;
+  const sueldos = (e) => suma(e.equipo, (p) => p.sueldo);
+  const costeDepartamento = (d) => Math.round(900 * d.nivel * (0.5 + 0.5 * d.presupuesto));
+  function gastos(e) {
+    const torre = e.departamentos ? suma(Object.values(e.departamentos), costeDepartamento) : 0;
+    return ALQUILER[e.fase] + LUZ[e.fase] + sueldos(e) + torre;
+  }
+  const diasDeCaja = (e) => Math.max(0, Math.floor(e.caja / gastos(e)));
+  const ritmo = (e) => 1 + 0.8 * e.mejoras.rutina;
+  const porTrabajo = (e) => (1 + ritmo(e) * 0.3) * (e.muebles.silla ? 1.5 : 1);
+  const precioMejora = (e, id) => Math.ceil(MEJORAS_XP[id].c * MEJORAS_XP[id].g ** e.mejoras[id]);
+  const numBots = (e) =>
+    e.fase === 5 ? 2 * e.departamentos.servidores.nivel : 1 + !!e.compras.bot2 + !!e.compras.bot3;
+
+  // Torre: un departamento se satura cuando tiene más carga que capacidad
+  const capacidad = (d) => d.nivel * (0.7 + 0.3 * d.presupuesto);
+  function cargaDepartamento(e, id) {
+    const n = e.cuentas.length;
+    return {
+      servidores: 0.3 * n,
+      trading: 0.32 * n,
+      investigacion: 0,
+      riesgo: gestionado(e) / 7e6,
+      comercial: 0.28 * n,
+    }[id];
+  }
+  const saturacion = (e, id) =>
+    e.departamentos ? cargaDepartamento(e, id) / capacidad(e.departamentos[id]) : 0;
+  const exceso = (e, id) => Math.max(0, saturacion(e, id) - 1);
+  const costeAmpliar = (e, id) => Math.round(16000 * e.departamentos[id].nivel ** 1.35);
+
+  const limiteCuentas = (e, p) => (p.area === 'operaciones' ? 5 : 2);
+  const cuentasDe = (e, gestor) => e.cuentas.filter((c) => c.gestor === gestor);
+  function acierto(e, p) {
+    const base = PERSONAS[p.id].acierto + 0.03 * e.mejoras.curso + 0.015 * p.nivel + (p.area ? 0.03 : 0);
+    return 0.4 + (base - 0.4) * Math.min(1, p.animo / 55); // cansado, acierta como al azar
+  }
+  const aciertoTorre = (e) =>
+    entre(
+      0.58 +
+        0.045 * e.departamentos.trading.nivel +
+        (e.tecnologias.includes('predictor') ? 0.05 : 0) -
+        0.25 * exceso(e, 'trading'),
+      0.35,
+      0.92,
+    );
+  // Comisión más deslizamiento: lo que se pierde en cada operación
+  function costeOperar(e, c) {
+    const bot = esBot(c.gestor);
+    const comision =
+      0.0015 *
+      0.5 ** e.mejoras.tarifa *
+      (bot && persona(e, 'leo') ? 0.5 : 1) *
+      (bot && e.compras.refrigera ? 0.5 : 1);
+    let desliza =
+      0.0008 * (e.compras.fibra ? 0.45 : 1) * (e.compras.servidor ? 0.5 : 1) * (conRol(e, 'quant') ? 0.5 : 1);
+    if (e.fase === 5) desliza *= 0.6 + exceso(e, 'servidores') * 2;
+    return (comision + desliza) * (e.tecnologias.includes('ejecucion') ? 0.5 : 1);
+  }
+  const permitido = (c, id) => {
+    const regla = ficha(c.id).regla;
+    return !(regla === 'sincripto' && id === 'BTC') && !(regla === 'sinpetroleo' && id === 'PET');
+  };
+
+  // Lo que mira la auditoría. Se puede consultar en cualquier momento
+  function revision(e) {
+    const a = e.auditoria;
+    const mal = e.cuentas.filter((c) => ficha(c.id).max <= 2.5 && c.riesgo === 2 && c.gestor !== 'tu');
+    return [
+      {
+        id: 'riesgo',
+        nombre: 'Límites de pérdida',
+        ok: a.excesos === 0,
+        texto: a.excesos
+          ? `${a.excesos} ${a.excesos === 1 ? 'vez' : 'veces'} por encima del límite de un cliente`
+          : 'Nadie ha perdido más de lo que tolera',
+      },
+      {
+        id: 'liquidez',
+        nombre: 'Dinero en caja',
+        ok: e.caja - e.deuda >= 5 * gastos(e),
+        texto: `Necesitas 5 días de gastos: ${Math.round(5 * gastos(e))} €`,
+      },
+      {
+        id: 'perfiles',
+        nombre: 'Perfil de los clientes',
+        ok: !a.normas && !mal.length,
+        texto: mal.length
+          ? `Demasiado riesgo para ${ficha(mal[0].id).nombre}`
+          : a.normas
+            ? 'No has respetado lo que pidió un cliente'
+            : 'Cada cliente, con el riesgo que le toca',
+      },
+      {
+        id: 'legalidad',
+        nombre: 'Legalidad',
+        ok: !e.expediente,
+        texto: e.expediente ? 'Hay algo en tu expediente' : 'Expediente limpio',
+      },
+    ];
+  }
+  // Objetivos de la fase: [texto, actual, necesario]
+  function objetivos(e) {
+    const m = METAS[e.fase];
+    const libre = Math.max(0, e.caja - e.deuda);
+    if (e.fase === 2)
+      return [
+        ['Clientes contentos', contentos(e), m.contentos],
+        ['Caja', libre, m.caja, 'eur'],
+      ];
+    if (e.fase === 3)
+      return [
+        ['Auditorías limpias', e.auditoria.limpias, m.auditorias],
+        ['Reputación', e.reputacion, m.reputacion],
+        ['Caja', libre, m.caja, 'eur'],
+      ];
+    if (e.fase === 4)
+      return [
+        ['Fondos en positivo', fondosEnPositivo(e), m.fondos],
+        ['Caja para el edificio', libre, m.caja, 'eur'],
+      ];
+    const nivel = Math.min(...Object.values(e.departamentos).map((d) => d.nivel));
+    return [
+      ['Dinero gestionado', gestionado(e), m.gestionado, 'eur'],
+      ['Reputación', e.reputacion, m.reputacion],
+      ['Nivel de todas las plantas', nivel, m.niveles],
+      ['Crisis superadas', e.crisisSuperadas, m.crisis],
+    ];
+  }
+  // Un fondo cuenta si ya ha cumplido un contrato y va ganando desde que llegó
+  const fondosEnPositivo = (e) =>
+    e.cuentas.filter((c) => c.contrato?.cumplidos > 0 && valor(e, c) >= c.aportado).length;
+  const objetivoCumplido = (e) => objetivos(e).every(([, a, b]) => a >= b);
+
+  // ---------- Partida nueva ----------
+  function cuentaNueva(id, { caro = false, confianza = 45, escala = 1 } = {}) {
+    const f = ficha(id);
+    const capital = f.capital * escala;
+    return {
+      id,
+      tipo: FONDOS[id] ? 'fondo' : 'particular',
+      aportado: capital,
+      efectivo: capital,
+      posiciones: {},
+      base: capital, // valor al empezar el día
+      techo: capital, // mejor marca: solo se cobra éxito por encima
+      confianza: entre(confianza, 0, 100),
+      fija: f.fija * escala,
+      exito: f.exito * (caro ? 1.5 : 1),
+      gestor: 'tu',
+      riesgo: 1,
+      operaciones: 0,
+      normaRota: false,
+      avisada: false,
+      cortada: false,
+      ampliada: false,
+      proxima: 0, // minuto en que su gestor vuelve a decidir
+      dias: 0,
+      contrato: FONDOS[id]
+        ? { objetivo: f.objetivo, quedan: f.plazo, inicio: capital, cumplidos: 0, fallados: 0 }
+        : null,
+    };
+  }
+  const personaNueva = (id, sueldo = PERSONAS[id].sueldo) => ({
+    id,
+    rol: PERSONAS[id].rol,
+    area: '',
+    animo: 85,
+    nivel: 0,
+    sueldo,
+    libre: false,
+    queja: false,
+  });
+
+  // previa: lo que llega de la habitación (puede faltar)
+  function nueva(previa = {}, semilla = 1) {
+    const casa = previa.casa || {};
+    const extra = (casa.cama ? 20 : 0) + (casa.lib ? 20 : 0); // los muebles que no caben se venden
+    const e = {
+      version: 1,
+      fase: 2,
+      semilla: semilla | 0,
+      minuto: APERTURA,
+      dia: 1,
+      momento: 'abierto', // o 'cerrado', entre el cierre y la noche
+      // La fianza y las mesas se llevan casi todo: lo que ganaste de más lo conservas
+      caja: Math.round(entre(280 + ((previa.dinero ?? 1000) - 1000), 200, 600) + extra),
+      deuda: 0,
+      impagos: 0,
+      experiencia: 0,
+      reputacion: 50,
+      investigacion: 0,
+      nota: previa.nota ?? 0,
+      muebles: { silla: !!casa.silla, tele: !!casa.tele, cafe: !!casa.cafe },
+      mercados: {},
+      noticia: null,
+      proximaNoticia: APERTURA + 50,
+      noticiasUsadas: [],
+      cuentas: [],
+      equipo: previa.socio ? [personaNueva(previa.socio)] : [],
+      bots: [
+        { mercado: 'BTC', estrategia: 'tendencia' },
+        { mercado: 'KIL', estrategia: 'rebote' },
+        { mercado: 'PIX', estrategia: 'tendencia' },
+      ],
+      mejoras: Object.fromEntries(Object.keys(MEJORAS_XP).map((k) => [k, 0])),
+      compras: {},
+      politica: { corte: 80, verificar: false },
+      auditoria: { dia: 0, limpias: 0, sucias: 0, excesos: 0, normas: 0, ultima: null },
+      expediente: 0,
+      departamentos: null,
+      tecnologias: [],
+      crisis: null,
+      crisisSuperadas: 0,
+      crisisDia: 0,
+      apagon: 0, // minuto en que vuelve la luz
+      visita: { id: 'carmen', minuto: APERTURA + 12 },
+      vistos: [],
+      proximoEvento: 2 * 1440,
+      eventosVistos: [],
+      cola: [],
+      comparacion: { tuyo: 100, mantener: 100, precios: {} },
+      historico: [],
+      ingresos: 0,
+      perdidos: 0,
+      llamadas: 0,
+      decisiones: 0,
+      segundos: 0,
+      final: '', // 'ganado' o 'quiebra'
+      vistas: {}, // introducciones ya vistas, por fase
+      diario: [],
+    };
+    const azar = azarDe(e);
+    e.mercados = FuenteSimulada.crea(azar, mercadosDeFase(2));
+    for (const id in e.mercados) pronostica(e, id, azar);
+    anotaPrecios(e);
+    return e;
+  }
+  const anotaPrecios = (e) => {
+    for (const id in e.mercados) e.comparacion.precios[id] = e.mercados[id].precio;
+  };
+  function pronostica(e, id, azar) {
+    const m = e.mercados[id];
+    const real = Math.sign(m.deriva);
+    const p = e.mejoras.pizarra ? 0.85 : 0.7;
+    m.pronostico =
+      azar() < p
+        ? real
+        : elige(
+            azar,
+            [-1, 0, 1].filter((x) => x !== real),
+          );
+    m.visto = m.deriva;
+  }
+
+  // ---------- Contexto de una acción: estado copiado, azar y avisos ----------
+  function contexto(estado) {
+    const e = structuredClone(estado);
+    const eventos = [];
+    const di = (tipo, texto, datos) => {
+      eventos.push({ tipo, texto, ...datos });
+      if (texto) {
+        const m = minuto(e);
+        e.diario.unshift(`Día ${e.dia}, ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}: ${texto}`);
+        e.diario.length = Math.min(40, e.diario.length);
+      }
+    };
+    return { e, azar: azarDe(e), di, eventos };
+  }
+  const euros = (x) =>
+    `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(x))} €`;
+  const porcentaje = (x) =>
+    `${x < -0.0005 ? '−' : x > 0.0005 ? '+' : ''}${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(x) * 100)} %`;
+
+  // ---------- Operar ----------
+  function apuntaOperacion(e, c, id, lado) {
+    const regla = ficha(c.id).regla;
+    c.operaciones++;
+    if (
+      !permitido(c, id) ||
+      (regla === 'sincortos' && lado === -1) ||
+      (regla === 'calma' && c.operaciones > MAX_OPERACIONES)
+    )
+      c.normaRota = true;
+  }
+  function abre(e, c, id, dinero, lado = 1) {
+    dinero = Math.min(dinero, c.efectivo);
+    const p = c.posiciones[id];
+    if (dinero < 1 || !abierto(e, id) || e.apagon > e.minuto || (p && p.lado !== lado)) return false;
+    const neto = dinero * (1 - costeOperar(e, c));
+    c.efectivo -= dinero;
+    const q = p || { lado, unidades: 0, entrada: 0, pagado: 0 };
+    q.unidades += neto / e.mercados[id].precio;
+    q.entrada += neto;
+    q.pagado += dinero;
+    c.posiciones[id] = q;
+    apuntaOperacion(e, c, id, lado);
+    return true;
+  }
+  function cierra(e, c, id) {
+    const p = c.posiciones[id];
+    if (!p || !abierto(e, id) || e.apagon > e.minuto) return null;
+    const cobro = valorPosicion(e, id, p) * (1 - costeOperar(e, c));
+    c.efectivo += cobro;
+    delete c.posiciones[id];
+    apuntaOperacion(e, c, id, p.lado);
+    return cobro - p.pagado;
+  }
+  const cierraTodo = (e, c) => Object.keys(c.posiciones).forEach((id) => cierra(e, c, id));
+
+  // ---------- Quién lleva cada cuenta ----------
+  // Devuelve '' si se puede, o el motivo por el que no
+  function asigna(e, c, gestor) {
+    if (gestor === c.gestor) return '';
+    if (esBot(gestor)) {
+      const n = Number(gestor.slice(3));
+      if (!(n >= 1 && n <= Math.min(3, numBots(e)))) return 'Todavía no tienes ese bot.';
+      if (cuentasDe(e, gestor).length) return 'Ese bot ya lleva otra cuenta.';
+    } else if (gestor !== 'tu') {
+      const p = persona(e, gestor);
+      if (!p || p.rol !== 'gestor') return 'Esa persona no lleva cuentas.';
+      if (cuentasDe(e, gestor).length >= limiteCuentas(e, p))
+        return `${PERSONAS[p.id].nombre} ya lleva ${limiteCuentas(e, p)} cuentas.`;
+    }
+    c.gestor = gestor;
+    c.proxima = e.minuto + 2;
+    return '';
+  }
+  const ESTRATEGIAS = {
+    // Sigue el movimiento: 1 comprar, 0 salir, null esperar
+    tendencia(h, vol) {
+      const d = media(h.slice(-20)) / media(h.slice(-110)) - 1;
+      return d > vol * 4 ? 1 : d < -vol * 1.5 ? 0 : null;
+    },
+    // Compra lo que acaba de caer
+    rebote(h) {
+      const w = h.slice(-90);
+      const m = media(w);
+      const z = (h[h.length - 1] - m) / (Math.sqrt(media(w.map((x) => (x - m) ** 2))) || 1);
+      return z < -2.2 ? 1 : z > 1.3 ? 0 : null;
+    },
+  };
+  function trabajaBot(e, c, azar) {
+    const b = e.bots[Number(c.gestor.slice(3)) - 1];
+    for (const id in c.posiciones) if (id !== b.mercado) cierra(e, c, id);
+    if (!abierto(e, b.mercado) || !permitido(c, b.mercado)) return;
+    const m = e.mercados[b.mercado];
+    const opina = ESTRATEGIAS[b.estrategia](m.historial, MERCADOS[b.mercado].vol);
+    const dentro = !!c.posiciones[b.mercado];
+    // Afinado, descarta parte de las compras contra la tendencia
+    if (opina === 1 && !dentro && !(m.deriva < 0 && azar() < 0.25 * e.mejoras.algoritmo))
+      abre(e, c, b.mercado, valor(e, c) * PARTE[e.fase][c.riesgo]);
+    else if (opina === 0 && dentro) cierra(e, c, b.mercado);
+  }
+  // Un gestor (o la torre) elige el mercado que mejor va. Con `p` de acertar; si falla, al azar
+  function decide(e, c, p, azar) {
+    if (e.minuto < c.proxima) return;
+    const regla = ficha(c.id).regla;
+    c.proxima = e.minuto + (regla === 'calma' ? 150 : 75) + Math.floor(azar() * 60);
+    if (regla === 'calma' && c.operaciones >= MAX_OPERACIONES - 1) return;
+    const puede = Object.keys(e.mercados).filter((id) => abierto(e, id) && permitido(c, id));
+    if (!puede.length) return;
+    const cortos = e.mejoras.cortos && regla !== 'sincortos' && c.riesgo > 0;
+    // Con un rumor sin confirmar, quien sabe filtrarlo no se acerca
+    const fuerza = (id) =>
+      e.noticia?.mercado === id && e.noticia.etiqueta === 'rumor'
+        ? 0
+        : cortos
+          ? Math.abs(e.mercados[id].deriva)
+          : e.mercados[id].deriva;
+    const mejor = puede.reduce((a, b) => (fuerza(b) > fuerza(a) ? b : a));
+    // Con prisa se decide peor: ir a lo atrevido también cuesta acierto
+    const bien = azar() < p + [0.02, 0, -0.14][c.riesgo];
+    const id = bien ? (fuerza(mejor) > 0 ? mejor : '') : elige(azar, [...puede, '']);
+    const lado = bien && cortos && id && e.mercados[id].deriva < 0 ? -1 : 1;
+    for (const x in c.posiciones) if (x !== id || c.posiciones[x].lado !== lado) cierra(e, c, x);
+    if (id && !c.posiciones[id]) abre(e, c, id, valor(e, c) * PARTE[e.fase][c.riesgo], lado);
+  }
+  function trabaja(e, c, azar, noche) {
+    if (c.cortada || e.apagon > e.minuto || c.gestor === 'tu') return;
+    if (e.fase === 5 && c.gestor === 'torre') return decide(e, c, aciertoTorre(e), azar);
+    if (esBot(c.gestor)) return trabajaBot(e, c, azar);
+    const p = persona(e, c.gestor);
+    if (p && !p.libre && (!noche || e.compras.sucursal)) decide(e, c, acierto(e, p), azar);
+  }
+  // Corte automático: sale antes de que la pérdida llegue al límite del cliente
+  function vigila(e, c, di) {
+    const hayCorte =
+      conRol(e, 'riesgos') || jefe(e, 'riesgos') || (e.fase === 5 && saturacion(e, 'riesgo') <= 1);
+    const limite = ficha(c.id).max;
+    const pierde = -hoy(e, c) * 100;
+    if (
+      hayCorte &&
+      !c.cortada &&
+      pierde >= (limite * e.politica.corte) / 100 &&
+      Object.keys(c.posiciones).some((id) => abierto(e, id))
+    ) {
+      cierraTodo(e, c);
+      c.cortada = true;
+      di('op', `Riesgos corta las pérdidas de ${ficha(c.id).nombre} en ${porcentaje(-pierde / 100)}.`);
+    }
+    if (!c.avisada && pierde >= limite) {
+      c.avisada = true;
+      e.auditoria.excesos++;
+      if (e.fase === 5) c.confianza = entre(c.confianza - 4, 0, 100);
+      else if (jefe(e, 'clientes')) {
+        e.llamadas++;
+        di('op', `${PERSONAS[jefe(e, 'clientes').id].nombre} atiende la llamada de ${ficha(c.id).nombre}.`);
+      } else e.cola.push({ tipo: 'llamada', cuenta: c.id });
+    }
+  }
+
+  // ---------- Noticias ----------
+  function pasaNoticias(e, azar, di) {
+    const n = e.noticia;
+    if (n && n.giro && e.minuto >= n.giro) {
+      n.giro = 0;
+      e.mercados[n.mercado].deriva *= -1.3; // era mentira: el precio se da la vuelta
+      pronostica(e, n.mercado, azar);
+      if (!n.etiqueta) di('op', `Era un rumor falso: ${MERCADOS[n.mercado].nombre} se da la vuelta.`);
+    }
+    if (n && e.minuto >= n.fin) {
+      const cambio = e.mercados[n.mercado].precio / n.precio - 1;
+      di('op', `Tras la noticia, ${MERCADOS[n.mercado].nombre} se movió ${porcentaje(cambio)}.`);
+      e.noticia = null;
+      e.proximaNoticia = e.minuto + 40 + Math.floor(azar() * 80);
+    }
+    if (e.noticia || e.minuto < e.proximaNoticia || minuto(e) > 1090 || minuto(e) < APERTURA) return;
+    publica(e, azar, di);
+  }
+  function publica(e, azar, di, forzada) {
+    const vale = (k) =>
+      e.mercados[NOTICIAS[k][0]] &&
+      abierto(e, NOTICIAS[k][0]) &&
+      (MERCADOS[NOTICIAS[k][0]].horario !== 'bolsa' || minuto(e) < 930);
+    let libres = NOTICIAS.map((_, k) => k).filter((k) => vale(k) && !e.noticiasUsadas.includes(k));
+    if (!libres.length) {
+      e.noticiasUsadas = [];
+      libres = NOTICIAS.map((_, k) => k).filter(vale);
+    }
+    const k = forzada ?? elige(azar, libres);
+    const [mercado, sentido, texto] = NOTICIAS[k];
+    const m = e.mercados[mercado];
+    const rumor = e.fase >= 3 && azar() < 0.35;
+    const real = rumor || azar() < 0.78 ? sentido : -sentido;
+    e.noticiasUsadas.push(k);
+    m.deriva = MERCADOS[mercado].vol * 0.33 * real;
+    m.quedan = 110;
+    m.precio *= 1 + MERCADOS[mercado].vol * (mercado === 'PET' ? 9 : 3) * real;
+    pronostica(e, mercado, azar);
+    const experto = conRol(e, 'noticias') || e.tecnologias.includes('lectura');
+    const etiqueta = experto && azar() < 0.88 ? (rumor ? 'rumor' : 'confirmada') : '';
+    e.noticia = {
+      mercado,
+      sentido,
+      texto,
+      precio: m.precio,
+      desde: e.minuto,
+      fin: e.minuto + 110,
+      giro: rumor ? e.minuto + 30 : 0,
+      etiqueta,
+    };
+    // Sara y la pantalla de cotizaciones hacen que el equipo reaccione enseguida; verificar lo retrasa
+    const espera = e.politica.verificar ? 32 : 3;
+    for (const c of e.cuentas)
+      if ((c.gestor === 'sara' || e.compras.ticker || e.fase === 5) && !esBot(c.gestor))
+        c.proxima = Math.min(c.proxima, e.minuto + espera);
+    di('noticia', texto + '.', { mercado });
+  }
+
+  // ---------- Dilemas ----------
+  const peorCuenta = (e) => [...e.cuentas].sort((a, b) => a.confianza - b.confianza)[0];
+  const socio = (e) => persona(e, 'leo') || persona(e, 'sara');
+  const importe = (e, x) => x * ESCALA[e.fase];
+  function eventoPosible(e, id) {
+    const v = EVENTOS[id];
+    if (!v.fases.includes(e.fase) || (v.unico && e.eventosVistos.includes(id))) return false;
+    if (v.pide === 'socio' && !socio(e)) return false;
+    return !(v.evita && e.compras[v.evita]) && (!v.titulo.includes('{peor}') || e.cuentas.length > 0);
+  }
+  function lanzaEvento(e, azar, di, forzado) {
+    let posibles = Object.keys(EVENTOS).filter((id) => eventoPosible(e, id));
+    const nuevos = posibles.filter((id) => !e.eventosVistos.slice(-4).includes(id));
+    if (nuevos.length) posibles = nuevos;
+    const id = forzado || (posibles.length && elige(azar, posibles));
+    e.proximoEvento = e.minuto + 1440 * (e.fase === 2 ? 1.4 : 0.9) + Math.floor(azar() * 500);
+    if (!id) return;
+    e.eventosVistos.push(id);
+    if (e.eventosVistos.length > 40) e.eventosVistos.shift();
+    const v = EVENTOS[id];
+    const ops = jefe(e, 'operaciones');
+    if (v.leve && ops) {
+      const o = v.opciones[v.auto];
+      const txt = resuelve(e, o, azar);
+      return di(
+        'op',
+        `${PERSONAS[ops.id].nombre} resuelve: ${v.titulo.toLowerCase()}. ${o.t}. ${txt}`.trim(),
+      );
+    }
+    e.cola.push({ tipo: 'dilema', evento: id, cuenta: peorCuenta(e)?.id || '' });
+  }
+  function aplicaEfecto(e, ef, azar) {
+    const peor = peorCuenta(e);
+    const s = socio(e);
+    const anima = (p, x) => (p.animo = entre(p.animo + x, 0, 100));
+    const reglas = {
+      caja: (x) => (e.caja += importe(e, x)),
+      apagon: (x) => (e.apagon = e.minuto + x),
+      reputacion: (x) => (e.reputacion = entre(e.reputacion + x, 0, 100)),
+      confianza: (x) => e.cuentas.forEach((c) => (c.confianza = entre(c.confianza + x, 0, 100))),
+      confianzaPeor: (x) => peor && (peor.confianza = entre(peor.confianza + x, 0, 100)),
+      vendePeor: () => peor && cierraTodo(e, peor),
+      expediente: (x) => (e.expediente += x),
+      animo: (x) => e.equipo.forEach((p) => anima(p, x)),
+      animoSocio: (x) => s && anima(s, x),
+      sueldoSocio: (x) => s && (s.sueldo += importe(e, x)),
+      socioFuera: () => s && despide(e, s.id),
+      investigacion: (x) => (e.investigacion += x),
+      auditoriaEn: (x) => (e.auditoria.dia = Math.max(e.dia, e.auditoria.dia + x)),
+      fondoNuevo: () => llegaFondo(e, azar),
+    };
+    for (const k in ef) reglas[k](ef[k]);
+  }
+  function resuelve(e, opcion, azar) {
+    if (!opcion.azar) {
+      aplicaEfecto(e, opcion.ef, azar);
+      return '';
+    }
+    const a = opcion.azar;
+    const p = a.p === 'animoSocio' ? entre((socio(e)?.animo ?? 0) / 90, 0.1, 0.95) : a.p;
+    const bien = azar() < p;
+    aplicaEfecto(e, bien ? a.si : a.no, azar);
+    return bien ? a.txtSi : a.txtNo;
+  }
+  function despide(e, id) {
+    e.cuentas.filter((c) => c.gestor === id).forEach((c) => (c.gestor = 'tu'));
+    e.equipo = e.equipo.filter((p) => p.id !== id);
+  }
+  // Textos de un dilema con los nombres y los importes de esta partida
+  function textoDilema(e, q) {
+    const v = EVENTOS[q.evento];
+    const pon = (t, ef = {}) =>
+      t
+        .replace('{peor}', ficha(q.cuenta)?.nombre || 'Un cliente')
+        .replace('{socio}', socio(e) ? PERSONAS[socio(e).id].nombre : 'tu socio')
+        .replace('{caja}', euros(Math.abs(importe(e, ef.caja || 0))))
+        .replace('{sueldo}', euros(importe(e, ef.sueldoSocio || 0)));
+    return {
+      titulo: pon(v.titulo),
+      texto: pon(v.texto),
+      opciones: v.opciones.map((o) => [pon(o.t), pon(o.d, o.ef)]),
+    };
+  }
+
+  // ---------- Un minuto de juego ----------
+  function pasaMinuto({ e, azar, di }, noche) {
+    e.minuto++;
+    const m = minuto(e);
+    FuenteSimulada.avanza(e.mercados, e.minuto, azar, {
+      sucursal: !!e.compras.sucursal || e.fase === 5,
+      crisis: e.crisis ? 1 : 0,
+    });
+    if (e.mercados.FUT) e.mercados.FUT.deriva = e.mercados.IDX.deriva * 3;
+    for (const id in e.mercados) if (e.mercados[id].visto !== e.mercados[id].deriva) pronostica(e, id, azar);
+    if (e.apagon && e.apagon === e.minuto) {
+      e.apagon = 0;
+      di('op', 'Vuelve la luz.');
+    }
+    for (const c of e.cuentas) {
+      trabaja(e, c, azar, noche);
+      if (!noche) vigila(e, c, di);
+    }
+    if (noche) return;
+    if (m === 540) di('campana', 'Abre la bolsa.');
+    if (m === CIERRE_BOLSA) di('campana', 'Cierra la bolsa. Ya puedes cerrar el día.');
+    pasaNoticias(e, azar, di);
+    cansaEquipo(e, di);
+    if (e.visita && e.minuto >= e.visita.minuto) {
+      e.cola.push({ tipo: 'visita', cuenta: e.visita.id });
+      e.vistos.push(e.visita.id);
+      e.visita = null;
+    }
+    if (e.minuto >= e.proximoEvento && m > 560 && m < 1100 && !e.cola.length) lanzaEvento(e, azar, di);
+  }
+  function cansaEquipo(e, di) {
+    const alivio =
+      (e.compras.calor ? 0.75 : 1) * (e.muebles.cafe ? 0.85 : 1) * (e.compras.descanso ? 0.7 : 1);
+    for (const p of e.equipo) {
+      if (p.libre) continue;
+      const n = cuentasDe(e, p.id).length;
+      const carga =
+        p.rol !== 'gestor' || p.area === 'operaciones' ? 0.011 : [0.008, 0.02, 0.05][Math.min(2, n)];
+      p.animo = entre(p.animo - carga * alivio, 0, 100);
+      if (p.animo >= 25 || p.queja) continue;
+      p.queja = true;
+      if (jefe(e, 'operaciones') && jefe(e, 'operaciones') !== p) {
+        p.libre = true;
+        p.animo = entre(p.animo + 35, 0, 100);
+        di(
+          'op',
+          `${PERSONAS[p.id].nombre} está agotado y se le da la tarde libre.`.replace(
+            'agotado',
+            ['sara', 'nora', 'irene', 'clara', 'rosa'].includes(p.id) ? 'agotada' : 'agotado',
+          ),
+        );
+      } else e.cola.push({ tipo: 'queja', persona: p.id });
+    }
+  }
+
+  // ---------- Cierre del día ----------
+  function cierraCuenta(e, c) {
+    const f = ficha(c.id);
+    const v = valor(e, c);
+    const r = v / c.base - 1;
+    const p = r * 100;
+    // Solo se cobra por superar el máximo anterior: no se cobra dos veces la misma subida
+    const exito = c.exito * Math.max(0, v - c.techo);
+    const fija = p <= -f.max ? 0 : c.fija;
+    retira(e, c, exito);
+    c.techo = Math.max(c.techo, v - exito);
+    const parada = !c.operaciones && !Object.keys(c.posiciones).length;
+    // Si la lleva otro y no encontró dónde entrar, el cliente lo entiende
+    let d = parada ? (c.gestor === 'tu' ? -6 : 0) : p <= -f.max ? -18 : p < -0.05 ? -5 : p >= f.min ? 12 : 4;
+    if (d < 0 && e.tecnologias.includes('asistente')) d /= 2;
+    if (jefe(e, 'clientes')) d += 2;
+    if (e.fase === 5)
+      d += saturacion(e, 'comercial') <= 1 ? 2 : -3 * Math.min(2, exceso(e, 'comercial') + 0.5);
+    if (c.normaRota) {
+      d -= 10;
+      e.auditoria.normas++;
+    }
+    // Sin reputación, los clientes empiezan a buscar la salida
+    if (e.fase >= 3 && e.reputacion < 20) d -= 10;
+    const antes = c.confianza;
+    c.confianza = entre(c.confianza + d, 0, 100);
+    c.dias++;
+    e.caja += exito + fija;
+    e.ingresos += exito + fija;
+    const fila = {
+      cuenta: c.id,
+      r,
+      exito,
+      fija,
+      cambio: Math.round(c.confianza - antes),
+      confianza: c.confianza,
+      normaRota: c.normaRota,
+      parada,
+      gestor: c.gestor,
+      amplia: 0,
+      contrato: null,
+      seVa: c.confianza <= 10,
+    };
+    if (c.contrato) fila.contrato = revisaContrato(e, c, f);
+    if (c.confianza >= 80 && !c.ampliada && c.tipo === 'particular') {
+      c.ampliada = true;
+      fila.amplia = c.aportado / 2;
+      aporta(c, fila.amplia);
+      c.fija = Math.round(c.fija * 1.5);
+    }
+    return fila;
+  }
+  const aporta = (c, x) => {
+    c.efectivo += x;
+    c.aportado += x;
+    c.techo += x;
+  };
+  // Saca dinero de una cuenta, también de lo invertido si hace falta
+  function retira(e, c, x) {
+    const queda = 1 - x / valor(e, c);
+    c.efectivo *= queda;
+    for (const p of Object.values(c.posiciones)) {
+      p.unidades *= queda;
+      p.entrada *= queda;
+      p.pagado *= queda;
+    }
+  }
+  function revisaContrato(e, c, f) {
+    const k = c.contrato;
+    if (--k.quedan > 0) return null;
+    const v = valor(e, c);
+    const r = (v / k.inicio - 1) * 100;
+    let res;
+    if (r >= k.objetivo) {
+      k.cumplidos++;
+      const prima = Math.round(f.penaliza * 0.8);
+      e.caja += prima;
+      e.ingresos += prima;
+      e.reputacion = entre(e.reputacion + 4, 0, 100);
+      aporta(c, f.capital * 0.2);
+      res = { ok: true, r, dinero: prima };
+    } else if (r < 0) {
+      k.fallados++;
+      e.caja -= f.penaliza;
+      c.confianza = entre(c.confianza - 15, 0, 100);
+      e.reputacion = entre(e.reputacion - 4, 0, 100);
+      res = { ok: false, r, dinero: -f.penaliza };
+    } else res = { ok: null, r, dinero: 0 };
+    k.quedan = f.plazo;
+    k.inicio = valor(e, c);
+    return res;
+  }
+  function audita(e) {
+    const puntos = revision(e).map((p) => ({ ...p }));
+    const ayuda = jefe(e, 'riesgos') || (e.fase === 5 && saturacion(e, 'riesgo') <= 1);
+    if (ayuda) {
+      const salva = puntos.find((p) => !p.ok && p.id !== 'legalidad');
+      if (salva) Object.assign(salva, { ok: true, texto: salva.texto + '. Riesgos lo justificó a tiempo' });
+    }
+    const fallos = puntos.filter((p) => !p.ok).length;
+    const multa = Math.round(fallos * gastos(e) * 1.2 * (1 + e.expediente * 0.5));
+    e.caja -= multa;
+    const a = e.auditoria;
+    if (fallos) a.sucias++;
+    else a.limpias++;
+    e.reputacion = entre(e.reputacion + (fallos ? -7 * fallos : 12), 0, 100);
+    e.expediente = 0;
+    Object.assign(a, {
+      excesos: 0,
+      normas: 0,
+      dia: e.dia + DIAS_AUDITORIA[e.fase],
+      ultima: { dia: e.dia, fallos, multa },
+    });
+    return { puntos, fallos, multa };
+  }
+  function compara(e) {
+    const base = suma(e.cuentas, (c) => c.base);
+    const k = e.comparacion;
+    if (base) k.tuyo *= gestionado(e) / base;
+    k.mantener *= media(
+      Object.keys(e.mercados).map((id) => e.mercados[id].precio / (k.precios[id] || e.mercados[id].precio)),
+    );
+    anotaPrecios(e);
+  }
+  function cierraDia({ e, azar, di }) {
+    if (e.momento !== 'abierto' || minuto(e) < CIERRE_BOLSA) return 'Todavía no se puede cerrar el día.';
+    compara(e);
+    const filas = e.cuentas.map((c) => cierraCuenta(e, c));
+    e.perdidos += filas.filter((f) => f.seVa).length;
+    e.cuentas = e.cuentas.filter((c) => c.confianza > 10);
+    const gasto = gastos(e);
+    e.caja -= gasto;
+    const auditoria = e.fase >= 3 && e.dia >= e.auditoria.dia ? audita(e) : null;
+    if (e.fase >= 3 && e.cuentas.length)
+      e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 55) / 12, 0, 100);
+    if (e.departamentos)
+      e.investigacion += Math.round(
+        5 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
+      );
+    let aviso = '';
+    if (e.deuda && e.caja > e.deuda * 2) {
+      e.caja -= e.deuda;
+      e.deuda = 0;
+      aviso = 'pagada';
+    }
+    if (e.caja < 0) {
+      if (e.impagos) e.final = 'quiebra';
+      else {
+        e.impagos = 1;
+        e.deuda = PRESTAMO[e.fase];
+        e.caja += e.deuda;
+        aviso = 'prestamo';
+      }
+    } else if (!e.final && objetivoCumplido(e)) e.final = 'ganado';
+    e.historico.push({
+      dia: e.dia,
+      fase: e.fase,
+      caja: Math.round(e.caja),
+      gestionado: Math.round(gestionado(e)),
+      tuyo: e.comparacion.tuyo,
+      mantener: e.comparacion.mantener,
+    });
+    if (e.historico.length > 60) e.historico.shift();
+    e.momento = 'cerrado';
+    e.cola = [];
+    di('cierre', '', { filas, gasto, aviso, auditoria });
+    void azar;
+    return '';
+  }
+  function pasaNoche(ctx) {
+    const { e, azar } = ctx;
+    if (e.momento !== 'cerrado') return 'Primero hay que cerrar el día.';
+    for (const c of e.cuentas)
+      Object.assign(c, {
+        base: valor(e, c),
+        operaciones: 0,
+        normaRota: false,
+        avisada: false,
+        cortada: false,
+      });
+    do pasaMinuto(ctx, true);
+    while (minuto(e) !== APERTURA);
+    e.dia++;
+    e.momento = 'abierto';
+    e.noticia = null;
+    e.apagon = 0;
+    e.proximaNoticia = e.minuto + 40 + Math.floor(azar() * 40);
+    for (const p of e.equipo) {
+      p.animo = entre(p.animo + 14 + (e.compras.sofa || e.compras.descanso ? 10 : 0), 0, 100);
+      p.libre = p.queja = false;
+      if (p.id === 'nora') p.nivel = Math.min(12, p.nivel + 1);
+    }
+    if (e.crisis && --e.crisis.quedan <= 0) {
+      e.crisis = null;
+      e.crisisSuperadas++;
+      ctx.di('bien', 'La crisis ha pasado, y sigues en pie.');
+    }
+    if (e.fase === 5 && !e.crisis && e.dia === e.crisisDia) empiezaCrisis(ctx);
+    if (e.fase === 5) torreCreceSola(e, azar, ctx.di);
+    else buscaVisita(e, azar);
+    return '';
+  }
+  function buscaVisita(e, azar) {
+    if (e.visita || e.cuentas.length >= MAX_CUENTAS[e.fase]) return;
+    const lista = Object.entries(e.fase >= 4 ? FONDOS : CLIENTES).filter(
+      ([id, f]) => f.desde <= e.fase && !e.vistos.includes(id) && !(e.fase === 3 && f.desde === 2),
+    );
+    if (lista.length) e.visita = { id: lista[0][0], minuto: e.minuto + 60 + Math.floor(azar() * 120) };
+  }
+
+  // ---------- Torre y crisis ----------
+  function llegaFondo(e, azar) {
+    const libres = Object.keys(FONDOS).filter((id) => !cuentaDe(e, id) && !e.perdidosIds?.includes(id));
+    if (!libres.length || e.cuentas.length >= MAX_CUENTAS[5]) return '';
+    const grandes = libres.filter((id) => FONDOS[id].desde === 5);
+    const id = elige(azar, grandes.length ? grandes : libres);
+    const c = cuentaNueva(id, { confianza: 45 + e.reputacion / 5 });
+    c.gestor = 'torre';
+    c.riesgo = ficha(id).max <= 2.5 ? 0 : 1;
+    e.cuentas.push(c);
+    e.vistos.push(id);
+    return id;
+  }
+  function torreCreceSola(e, azar, di) {
+    if (e.dia % 2 || saturacion(e, 'comercial') > 1 || e.reputacion < 45 || e.crisis) return;
+    const id = llegaFondo(e, azar);
+    if (id) di('bien', `Comercial consigue un fondo nuevo: ${ficha(id).nombre}.`);
+  }
+  function empiezaCrisis({ e, di }) {
+    e.crisis = { quedan: 3 };
+    const golpe = e.tecnologias.includes('cobertura') ? 0.5 : 1;
+    for (const id in e.mercados) {
+      const refugio = MERCADOS[id].grupo === 'refugio';
+      e.mercados[id].precio *= 1 + (refugio ? 0.03 : -0.05 * golpe);
+      e.mercados[id].deriva = MERCADOS[id].vol * 0.3 * (refugio ? 1 : -1);
+      e.mercados[id].quedan = 300;
+    }
+    di('crisis', 'Crisis en los mercados: todo cae menos el oro. Durará tres días.');
+  }
+
+  // ---------- Cambio de fase ----------
+  function subeFase({ e, azar, di }, forzado) {
+    if (e.fase >= 5) return 'Ya estás en la última fase.';
+    if (!forzado && e.final !== 'ganado') return 'Aún no has cumplido los objetivos.';
+    e.fase++;
+    e.final = '';
+    e.deuda = e.impagos = e.expediente = 0;
+    e.cola = [];
+    e.visita = null;
+    e.apagon = 0;
+    e.auditoria = {
+      dia: e.dia + DIAS_AUDITORIA[e.fase],
+      limpias: 0,
+      sucias: 0,
+      excesos: 0,
+      normas: 0,
+      ultima: null,
+    };
+    e.proximoEvento = e.minuto + 1300;
+    e.mercados = FuenteSimulada.crea(azar, mercadosDeFase(e.fase), e.mercados);
+    for (const id in e.mercados) pronostica(e, id, azar);
+    anotaPrecios(e);
+    if (e.fase === 3) {
+      // Con oficina propia, los clientes del garaje traen el resto de sus ahorros
+      for (const c of e.cuentas) escalaCuenta(e, c, 5);
+      e.caja = Math.max(1600, Math.round(e.caja * 2));
+      for (const p of e.equipo) p.sueldo = Math.round(p.sueldo * 1.8);
+    } else if (e.fase === 4) {
+      e.caja = Math.max(14000, Math.round(e.caja * 2.6));
+      for (const p of e.equipo) p.sueldo = Math.round(p.sueldo * 2.2);
+      // Solo siguen las mejores cuentas particulares, con más dinero
+      e.cuentas = [...e.cuentas].sort((a, b) => b.confianza - a.confianza).slice(0, 3);
+      for (const c of e.cuentas) escalaCuenta(e, c, 2.5);
+    } else {
+      e.caja = Math.max(110000, Math.round(e.caja * 2.4));
+      e.departamentos = Object.fromEntries(
+        Object.keys(DEPARTAMENTOS).map((k) => [k, { nivel: k === 'trading' ? 2 : 1, presupuesto: 1 }]),
+      );
+      e.crisisDia = e.dia + 5;
+      // En la torre, cada persona dirige una planta: las cuentas las lleva el equipo entero
+      e.cuentas = e.cuentas.filter((c) => c.tipo === 'fondo');
+      for (const c of e.cuentas) {
+        escalaCuenta(e, c, 2.5);
+        c.gestor = 'torre';
+      }
+      while (e.cuentas.length < 3) if (!llegaFondo(e, azar)) break;
+    }
+    for (const c of e.cuentas)
+      Object.assign(c, {
+        base: valor(e, c),
+        operaciones: 0,
+        normaRota: false,
+        avisada: false,
+        cortada: false,
+      });
+    if (e.momento === 'cerrado') e.momento = 'cerrado';
+    di('fase', '', { fase: e.fase });
+    return '';
+  }
+  function escalaCuenta(e, c, k) {
+    const extra = valor(e, c) * (k - 1);
+    aporta(c, extra);
+    c.fija = Math.round(c.fija * k);
+    if (c.contrato) c.contrato.inicio = valor(e, c);
+  }
+
+  // ---------- Respuestas a lo que está en la cola ----------
+  function responde(ctx, i) {
+    const { e, azar, di } = ctx;
+    const q = e.cola.shift();
+    if (!q) return 'No hay nada que responder.';
+    e.decisiones++;
+    const c = cuentaDe(e, q.cuenta);
+    if (q.tipo === 'visita') {
+      const f = ficha(q.cuenta);
+      if (i === 2) return (di('op', `Rechazas a ${f.nombre}.`), '');
+      const extra =
+        (e.compras.neon && e.fase === 2 ? 10 : 0) +
+        (e.compras.juntas ? 10 : 0) +
+        (q.cuenta === 'carmen' && e.nota >= 7 ? 15 : 0) +
+        (e.fase >= 3 ? (e.reputacion - 50) / 5 : 0);
+      const nueva = cuentaNueva(q.cuenta, { caro: i === 1, confianza: 45 + extra - (i === 1 ? 12 : 0) });
+      nueva.riesgo = f.max <= 2.5 ? 0 : 1;
+      e.cuentas.push(nueva);
+      di('bien', `${f.nombre} te confía ${euros(f.capital)}.`);
+    } else if (q.tipo === 'llamada' && c) {
+      const n = ficha(c.id).nombre;
+      e.llamadas++;
+      if (i === 0) {
+        cierraTodo(e, c);
+        c.gestor = 'tu';
+        c.confianza = entre(c.confianza - 3, 0, 100);
+        di('op', `Vendes lo que se puede de ${n}. Ahora su cuenta la llevas tú.`);
+      } else if (i === 1) {
+        for (let k = 0; k < 30; k++) pasaMinuto(ctx);
+        di('op', `${n} agradece que se lo expliques con calma.`);
+      } else {
+        c.confianza = entre(c.confianza - 10, 0, 100);
+        di('op', `${n} cuelga: −10 de confianza.`);
+      }
+    } else if (q.tipo === 'queja' && persona(e, q.persona)) {
+      const p = persona(e, q.persona);
+      const n = PERSONAS[p.id].nombre;
+      const extra = importe(e, 25);
+      if (i === 0) {
+        p.libre = true;
+        p.animo = entre(p.animo + 35, 0, 100);
+        di('op', `${n} se va a casa a descansar.`);
+      } else if (i === 1 && e.caja >= extra) {
+        e.caja -= extra;
+        p.animo = entre(p.animo + 22, 0, 100);
+        di('op', `Le pagas un extra a ${n}.`);
+      } else if (p.animo < 12) {
+        despide(e, p.id);
+        di('mal', `${n} no aguanta más y se va.`);
+      } else {
+        p.animo = entre(p.animo - 10, 0, 100);
+        di('op', `${n} aguanta, de mala gana.`);
+      }
+    } else if (q.tipo === 'dilema') {
+      const t = textoDilema(e, q);
+      const txt = resuelve(e, EVENTOS[q.evento].opciones[i], azar);
+      di('op', `${t.titulo}: ${t.opciones[i][0].toLowerCase()}. ${txt}`.trim(), { resultado: txt });
+    }
+    return '';
+  }
+
+  // ---------- Acciones ----------
+  const ACCIONES = {
+    avanzar(ctx, { minutos = 1 }) {
+      const { e } = ctx;
+      for (let i = 0; i < minutos && !e.cola.length && e.momento === 'abierto' && minuto(e) < FIN_DIA; i++)
+        pasaMinuto(ctx);
+    },
+    pasaTiempo({ e }, { segundos }) {
+      e.segundos += segundos;
+      e.experiencia += ritmo(e) * segundos;
+    },
+    trabajar({ e }) {
+      e.experiencia += porTrabajo(e);
+    },
+    responder: (ctx, { opcion }) => responde(ctx, opcion),
+    asignar({ e }, { cuenta, gestor }) {
+      e.decisiones++;
+      return asigna(e, cuentaDe(e, cuenta), gestor);
+    },
+    riesgo({ e }, { cuenta, nivel }) {
+      cuentaDe(e, cuenta).riesgo = entre(nivel, 0, 2);
+      e.decisiones++;
+    },
+    operar({ e, di }, { cuenta, mercado, parte = 1, lado = 1 }) {
+      const c = cuentaDe(e, cuenta);
+      if (!c || c.gestor !== 'tu') return 'Esa cuenta no la llevas tú.';
+      if (lado === -1 && !e.mejoras.cortos) return 'Todavía no sabes abrir posiciones cortas.';
+      if (e.apagon > e.minuto) return 'Sin luz no se puede operar.';
+      if (!abierto(e, mercado)) return 'Ese mercado está cerrado.';
+      if (c.posiciones[mercado] && c.posiciones[mercado].lado !== lado)
+        return 'Cierra antes la posición contraria.';
+      const dinero = c.efectivo * entre(parte, 0, 1);
+      if (!abre(e, c, mercado, dinero, lado)) return 'No queda efectivo en esa cuenta.';
+      di(
+        'op',
+        `${lado === 1 ? 'Compras' : 'Apuestas a que baja'} ${MERCADOS[mercado].nombre}: ${euros(dinero)} de ${ficha(c.id).nombre}.`,
+      );
+    },
+    cerrarPosicion({ e, di }, { cuenta, mercado }) {
+      const c = cuentaDe(e, cuenta);
+      if (!c || c.gestor !== 'tu') return 'Esa cuenta no la llevas tú.';
+      if (e.apagon > e.minuto) return 'Sin luz no se puede operar.';
+      const r = cierra(e, c, mercado);
+      if (r === null) return 'No se puede cerrar ahora.';
+      di(
+        r > 0 ? 'bien' : 'op',
+        `Cierras ${MERCADOS[mercado].nombre} de ${ficha(c.id).nombre}: ${r < 0 ? '−' : '+'}${euros(Math.abs(r))}.`,
+        { ganado: r },
+      );
+    },
+    bot({ e }, { indice, mercado, estrategia }) {
+      const b = e.bots[indice];
+      if (mercado && e.mercados[mercado]) b.mercado = mercado;
+      if (estrategia && ESTRATEGIAS[estrategia]) b.estrategia = estrategia;
+      e.decisiones++;
+    },
+    mejorar({ e, di }, { id }) {
+      const m = MEJORAS_XP[id];
+      const precio = precioMejora(e, id);
+      if (m.desde > e.fase || e.mejoras[id] >= m.m) return 'No se puede mejorar más.';
+      if (e.experiencia < precio) return 'Te falta experiencia.';
+      e.experiencia -= precio;
+      e.mejoras[id]++;
+      e.decisiones++;
+      di('bien', `${m.nombre}: hecho.`);
+    },
+    comprar({ e, di }, { id }) {
+      const m = COMPRAS[id];
+      if (m.desde > e.fase || e.compras[id]) return 'Ya lo tienes.';
+      if (e.caja < m.c) return 'No hay dinero en caja.';
+      e.caja -= m.c;
+      e.compras[id] = true;
+      e.decisiones++;
+      di('bien', `Estrenas: ${m.nombre.toLowerCase()}.`);
+    },
+    contratar({ e, di }, { id }) {
+      const p = PERSONAS[id];
+      if (persona(e, id) || p.desde > e.fase) return 'No se puede contratar.';
+      if (e.equipo.length >= { 2: 2, 3: 5, 4: 7, 5: 7 }[e.fase]) return 'No caben más personas aquí.';
+      // Leo y Sara cobran más si no empezaron contigo
+      const base = p.desde === 2 ? (id === 'nora' ? p.sueldo : 26) : p.sueldo;
+      const escala = {
+        2: 1,
+        3: p.desde === 2 ? 1.8 : 1,
+        4: p.desde === 4 ? 1 : p.desde === 3 ? 2.2 : 4,
+        5: 5,
+      }[e.fase];
+      e.equipo.push(personaNueva(id, Math.round(base * escala)));
+      e.decisiones++;
+      di('bien', `${p.nombre} se une a la empresa.`);
+    },
+    despedir({ e, di }, { id }) {
+      if (!persona(e, id)) return 'No trabaja aquí.';
+      e.caja -= persona(e, id).sueldo * 3;
+      despide(e, id);
+      for (const p of e.equipo) p.animo = entre(p.animo - 6, 0, 100);
+      e.decisiones++;
+      di('mal', `${PERSONAS[id].nombre} deja la empresa. Indemnización de tres días.`);
+    },
+    ascender({ e, di }, { id, area }) {
+      const p = persona(e, id);
+      if (e.fase < 4 || !p || !AREAS[area]) return 'No se puede ascender.';
+      if (p.area) return 'Ya dirige un área.';
+      if (jefe(e, area)) return 'Esa jefatura ya está ocupada.';
+      if (area === 'operaciones' && p.rol !== 'gestor') return 'Hace falta alguien que sepa llevar cuentas.';
+      p.area = area;
+      p.sueldo = Math.round(p.sueldo * 1.6);
+      p.animo = entre(p.animo + 20, 0, 100);
+      if (area !== 'operaciones') e.cuentas.filter((c) => c.gestor === id).forEach((c) => (c.gestor = 'tu'));
+      if (area !== 'operaciones') p.rol = area === 'riesgos' ? 'riesgos' : 'clientes';
+      e.decisiones++;
+      di('bien', `${PERSONAS[id].nombre} asciende: ${AREAS[area].nombre.toLowerCase()}.`);
+    },
+    politica({ e }, { clave, valor: v }) {
+      if (clave === 'corte') e.politica.corte = entre(v, 40, 100);
+      if (clave === 'verificar') e.politica.verificar = !!v;
+      e.decisiones++;
+    },
+    presupuesto({ e }, { departamento, nivel }) {
+      if (!e.departamentos) return 'Aún no tienes departamentos.';
+      e.departamentos[departamento].presupuesto = entre(nivel, 0, 3);
+      e.decisiones++;
+    },
+    ampliar({ e, di }, { departamento }) {
+      if (!e.departamentos) return 'Aún no tienes departamentos.';
+      const d = e.departamentos[departamento];
+      const precio = costeAmpliar(e, departamento);
+      if (d.nivel >= 5) return 'Ya está al máximo.';
+      if (e.caja < precio) return 'No hay dinero en caja.';
+      e.caja -= precio;
+      d.nivel++;
+      e.decisiones++;
+      di('bien', `${DEPARTAMENTOS[departamento].nombre} sube al nivel ${d.nivel}.`);
+    },
+    investigar({ e, di }, { id }) {
+      const t = TECNOLOGIAS[id];
+      if (e.tecnologias.includes(id)) return 'Ya está investigado.';
+      if (e.investigacion < t.c) return 'Falta investigación.';
+      e.investigacion -= t.c;
+      e.tecnologias.push(id);
+      e.decisiones++;
+      di('bien', `Tecnología lista: ${t.nombre.toLowerCase()}.`);
+    },
+    cerrarDia: (ctx) => cierraDia(ctx),
+    pasarNoche: (ctx) => pasaNoche(ctx),
+    subirFase: (ctx) => subeFase(ctx),
+    seguir({ e }) {
+      e.final = 'visto'; // ha ganado la fase, pero prefiere quedarse un rato más
+    },
+    introVista({ e }) {
+      e.vistas[e.fase] = true;
+    },
+    // Herramientas de prueba. No se usan en una partida normal
+    prueba(ctx, { que, cantidad = 0 }) {
+      const { e, azar, di } = ctx;
+      if (que === 'caja') e.caja += cantidad;
+      else if (que === 'experiencia') e.experiencia += cantidad;
+      else if (que === 'noticia') {
+        if (e.noticia) e.noticia = null;
+        publica(e, azar, di);
+      } else if (que === 'crisis') empiezaCrisis(ctx);
+      else if (que === 'dilema') lanzaEvento(e, azar, di);
+      else if (que === 'auditoria') {
+        if (e.fase < 3) return 'Las auditorías empiezan en la fase 3.';
+        di('auditoria', '', { auditoria: audita(e) });
+      } else if (que === 'subir') return subeFase(ctx, true);
+      else return 'Prueba desconocida.';
+    },
+  };
+
+  function aplica(estado, accion) {
+    const ctx = contexto(estado);
+    const error = ACCIONES[accion.tipo](ctx, accion) || '';
+    return error ? { estado, eventos: [], error } : { estado: ctx.e, eventos: ctx.eventos, error: '' };
+  }
+
+  // ---------- Partidas antiguas ----------
+  // El primer garaje guardaba los datos con otros nombres
+  function desdeGarajeAntiguo(g, semilla = 1) {
+    const ids = ['BTC', 'PIX', 'GAL', 'KIL'];
+    const e = nueva({}, semilla);
+    const gestor = (q) => (q === 'socio' ? g.socio?.k || 'tu' : q);
+    g.m.forEach((m, i) =>
+      Object.assign(e.mercados[ids[i]], {
+        precio: m.px,
+        cierre: m.ayer,
+        historial: m.h,
+        deriva: m.dr,
+        ancla: m.ancla,
+        quedan: m.quedan,
+        pronostico: m.dice,
+        visto: m.dr,
+      }),
+    );
+    Object.assign(e, {
+      minuto: g.t,
+      dia: g.dia,
+      caja: g.caja,
+      deuda: g.deuda,
+      impagos: g.impagos,
+      experiencia: g.xp,
+      nota: g.nota,
+      ingresos: g.ingresos,
+      perdidos: g.idos,
+      llamadas: g.llamadas,
+      decisiones: g.dec,
+      segundos: g.secs,
+      diario: g.log,
+      vistas: { 2: true },
+    });
+    e.muebles = { silla: !!g.casa.silla, tele: !!g.casa.tele, cafe: !!g.casa.cafe };
+    e.equipo = g.socio
+      ? [{ ...personaNueva(g.socio.k, g.socio.sueldo), animo: g.socio.ani, libre: !!g.socio.libre }]
+      : [];
+    for (const k of ['curso', 'rutina', 'pizarra', 'tarifa']) e.mejoras[k] = g.mej[k];
+    for (const k of ['calor', 'sofa', 'fibra', 'neon', 'bot2']) if (g.mej[k]) e.compras[k] = true;
+    e.bots = [0, 1]
+      .map((i) => ({ mercado: ids[g.bots[i].m], estrategia: g.bots[i].s ? 'rebote' : 'tendencia' }))
+      .concat(e.bots[2]);
+    e.cuentas = g.cl.map((c) => {
+      const n = {
+        ...cuentaNueva(c.k),
+        efectivo: c.cash,
+        base: c.base,
+        techo: c.techo,
+        confianza: c.conf,
+        fija: c.fija,
+        exito: c.exito,
+        gestor: gestor(c.quien),
+        riesgo: c.riesgo,
+        operaciones: c.ops,
+        normaRota: !!c.rota,
+        avisada: !!c.aviso,
+        ampliada: !!c.mas,
+        dias: c.dias,
+      };
+      if (c.mas) n.aportado *= 1.5;
+      c.u.forEach(
+        (u, i) => u && (n.posiciones[ids[i]] = { lado: 1, unidades: u, entrada: c.c[i], pagado: c.c[i] }),
+      );
+      return n;
+    });
+    e.vistos = Object.keys(CLIENTES).slice(0, g.vistos);
+    e.visita = g.visita ? { id: g.visita.k, minuto: g.visita.t } : null;
+    e.proximaNoticia = g.t + 30;
+    e.proximoEvento = g.t + 900;
+    anotaPrecios(e);
+    return e;
+  }
+
+  return {
+    aplica,
+    nueva,
+    desdeGarajeAntiguo,
+    cuentaNueva,
+    personaNueva,
+    APERTURA,
+    CIERRE_BOLSA,
+    FIN_DIA,
+    CONTENTO,
+    METAS,
+    PRESTAMO,
+    MAX_CUENTAS,
+    consulta: {
+      minuto,
+      abierto,
+      bolsaAbierta,
+      cuentaDe,
+      persona,
+      conRol,
+      jefe,
+      valor,
+      valorPosicion,
+      hoy,
+      gestionado,
+      contentos,
+      gastos,
+      diasDeCaja,
+      ritmo,
+      porTrabajo,
+      precioMejora,
+      numBots,
+      capacidad,
+      cargaDepartamento,
+      saturacion,
+      costeAmpliar,
+      costeDepartamento,
+      limiteCuentas,
+      cuentasDe,
+      acierto,
+      aciertoTorre,
+      costeOperar,
+      revision,
+      objetivos,
+      objetivoCumplido,
+      textoDilema,
+      importe,
+      sueldos,
+    },
+  };
+})();
