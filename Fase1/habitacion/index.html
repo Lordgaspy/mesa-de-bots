@@ -2,17 +2,13 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>Mesa de bots 3D</title>
-    <meta
-      name="claude:search"
-      content="Juego tycoon, idle y clicker en español ambientado en una habitación 3D isométrica de noche, con personajes pixelados y luces cálidas. Se empieza con 1.000 euros ficticios, se compran Bitcoin y acciones inventadas en un mercado simulado y acelerado, se programa un bot, se contratan asesores, se compran muebles con efecto, se leen noticias y se resuelven dilemas para ganar reputación y recibir un boletín final. Prototipo del primer nivel de un simulador de trading."
-    />
+    <title>Mesa de bots: la habitación</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%2315100f%27/%3E%3Cpath d=%27M2 12l4-5 3 3 5-7%27 stroke=%27%23ffcb66%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/estilos.css" />
+    <link rel="stylesheet" href="../../Comun/css/base.css" />
   </head>
   <body>
     <div id="app">
@@ -146,12 +142,13 @@
       <p id="dt2"></p>
       <div id="dop"></div>
     </dialog>
-
-    <script src="lib/three.min.js"></script>
-    <script src="js/1-motor.js"></script>
-    <script src="js/2-dibujos.js"></script>
-    <script src="js/3-escena.js"></script>
-    <script src="js/4-sonido.js"></script>
-    <script src="js/5-juego.js"></script>
+    <script src="../../Comun/lib/three.min.js"></script>
+    <script src="../../Comun/js/guardado.js"></script>
+    <script src="../../Comun/js/dibujos.js"></script>
+    <script src="../../Comun/js/sonido.js"></script>
+    <script src="../../Comun/js/escena.js"></script>
+    <script src="js/motor.js"></script>
+    <script src="js/escena.js"></script>
+    <script src="js/juego.js"></script>
   </body>
 </html>

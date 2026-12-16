@@ -22,17 +22,17 @@ Necesita Node 18 o superior.
 
 ## Qué hay en cada archivo
 
-| Archivo | Contenido |
-|---|---|
-| `index.html` | Estructura de la página |
-| `css/estilos.css` | Aspecto |
-| `js/1-motor.js` | Reglas, mercado, bot, noticias, asesores y boletín |
-| `js/2-dibujos.js` | Personajes pixelados |
-| `js/3-escena.js` | Habitación 3D, luces y brillo |
-| `js/4-sonido.js` | Música y efectos |
-| `js/5-juego.js` | Botones, menús y partida guardada |
-| `pruebas/motor.test.js` | Pruebas automáticas del motor |
-| `lib/`, `fuentes/` | Three.js y tipografías, con sus licencias |
+| Archivo                 | Contenido                                          |
+| ----------------------- | -------------------------------------------------- |
+| `index.html`            | Estructura de la página                            |
+| `css/estilos.css`       | Aspecto                                            |
+| `js/1-motor.js`         | Reglas, mercado, bot, noticias, asesores y boletín |
+| `js/2-dibujos.js`       | Personajes pixelados                               |
+| `js/3-escena.js`        | Habitación 3D, luces y brillo                      |
+| `js/4-sonido.js`        | Música y efectos                                   |
+| `js/5-juego.js`         | Botones, menús y partida guardada                  |
+| `pruebas/motor.test.js` | Pruebas automáticas del motor                      |
+| `lib/`, `fuentes/`      | Three.js y tipografías, con sus licencias          |
 
 Los números indican el orden de carga. El motor no toca la pantalla: solo cambia el estado `S`.
 
