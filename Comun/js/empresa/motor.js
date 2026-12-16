@@ -20,7 +20,7 @@ const Motor = (() => {
   const METAS = {
     2: { contentos: 3, caja: 660 },
     3: { auditorias: 2, reputacion: 65, caja: 9000 },
-    4: { fondos: 3, caja: 75000 },
+    4: { fondos: 2, caja: 75000 },
     5: { gestionado: 20e6, reputacion: 80, niveles: 3, crisis: 1 },
   };
 
@@ -67,7 +67,8 @@ const Motor = (() => {
   }
   const diasDeCaja = (e) => Math.max(0, Math.floor(e.caja / gastos(e)));
   const ritmo = (e) => 1 + 0.8 * e.mejoras.rutina;
-  const porTrabajo = (e) => (1 + ritmo(e) * 0.3) * (e.muebles.silla ? 1.5 : 1);
+  // En la torre ya no hay mejoras de experiencia: el trabajo en persona suma investigación
+  const porTrabajo = (e) => (e.fase === 5 ? 0.2 : (1 + ritmo(e) * 0.3) * (e.muebles.silla ? 1.5 : 1));
   const precioMejora = (e, id) => Math.ceil(MEJORAS_XP[id].c * MEJORAS_XP[id].g ** e.mejoras[id]);
   const numBots = (e) =>
     e.fase === 5 ? 2 * e.departamentos.servidores.nivel : 1 + !!e.compras.bot2 + !!e.compras.bot3;
@@ -99,7 +100,8 @@ const Motor = (() => {
     entre(
       0.58 +
         0.045 * e.departamentos.trading.nivel +
-        (e.tecnologias.includes('predictor') ? 0.05 : 0) -
+        (e.tecnologias.includes('predictor') ? 0.05 : 0) +
+        0.004 * numBots(e) -
         0.25 * exceso(e, 'trading'),
       0.35,
       0.92,
@@ -139,7 +141,7 @@ const Motor = (() => {
         id: 'liquidez',
         nombre: 'Dinero en caja',
         ok: e.caja - e.deuda >= 5 * gastos(e),
-        texto: `Necesitas 5 días de gastos: ${Math.round(5 * gastos(e))} €`,
+        texto: `Necesitas 5 días de gastos: ${euros(5 * gastos(e))}`,
       },
       {
         id: 'perfiles',
@@ -328,9 +330,9 @@ const Motor = (() => {
     return { e, azar: azarDe(e), di, eventos };
   }
   const euros = (x) =>
-    `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(x))} €`;
+    `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }).format(Math.round(x))}\u00a0€`;
   const porcentaje = (x) =>
-    `${x < -0.0005 ? '−' : x > 0.0005 ? '+' : ''}${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(x) * 100)} %`;
+    `${x < -0.0005 ? '−' : x > 0.0005 ? '+' : ''}${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(x) * 100)}\u00a0%`;
 
   // ---------- Operar ----------
   function apuntaOperacion(e, c, id, lado) {
@@ -376,6 +378,8 @@ const Motor = (() => {
       const n = Number(gestor.slice(3));
       if (!(n >= 1 && n <= Math.min(3, numBots(e)))) return 'Todavía no tienes ese bot.';
       if (cuentasDe(e, gestor).length) return 'Ese bot ya lleva otra cuenta.';
+    } else if (gestor === 'torre') {
+      if (e.fase < 5) return 'Todavía no tienes una torre.';
     } else if (gestor !== 'tu') {
       const p = persona(e, gestor);
       if (!p || p.rol !== 'gestor') return 'Esa persona no lleva cuentas.';
@@ -804,7 +808,7 @@ const Motor = (() => {
       e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 55) / 12, 0, 100);
     if (e.departamentos)
       e.investigacion += Math.round(
-        5 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
+        15 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
       );
     let aviso = '';
     if (e.deuda && e.caja > e.deuda * 2) {
@@ -910,7 +914,8 @@ const Motor = (() => {
   // ---------- Cambio de fase ----------
   function subeFase({ e, azar, di }, forzado) {
     if (e.fase >= 5) return 'Ya estás en la última fase.';
-    if (!forzado && e.final !== 'ganado') return 'Aún no has cumplido los objetivos.';
+    if (!forzado && e.final !== 'ganado' && !(e.final === 'visto' && objetivoCumplido(e)))
+      return 'Aún no has cumplido los objetivos.';
     e.fase++;
     e.final = '';
     e.deuda = e.impagos = e.expediente = 0;
@@ -1046,7 +1051,7 @@ const Motor = (() => {
       e.experiencia += ritmo(e) * segundos;
     },
     trabajar({ e }) {
-      e.experiencia += porTrabajo(e);
+      e[e.fase === 5 ? 'investigacion' : 'experiencia'] += porTrabajo(e);
     },
     responder: (ctx, { opcion }) => responde(ctx, opcion),
     asignar({ e }, { cuenta, gestor }) {

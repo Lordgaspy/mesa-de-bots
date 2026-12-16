@@ -5,8 +5,6 @@ Primer nivel del juego. El objetivo es llegar a 100 de reputación y alquilar el
 ## Jugar
 
 Lo normal es arrancar el juego completo desde la carpeta `JuegoTradding` (mira su README).
-Si lo abres solo desde aquí, el botón para ir al garaje no funcionará.
-
 No necesita internet.
 
 La partida se guarda en el navegador. Si cambias de navegador, o pasas de doble clic a
@@ -18,27 +16,24 @@ La partida se guarda en el navegador. Si cambias de navegador, o pasas de doble 
 node --test pruebas/motor.test.js
 ```
 
-Necesita Node 18 o superior.
+Necesita Node 20 o superior.
 
 ## Qué hay en cada archivo
 
 | Archivo                 | Contenido                                          |
 | ----------------------- | -------------------------------------------------- |
 | `index.html`            | Estructura de la página                            |
-| `css/estilos.css`       | Aspecto                                            |
-| `js/1-motor.js`         | Reglas, mercado, bot, noticias, asesores y boletín |
-| `js/2-dibujos.js`       | Personajes pixelados                               |
-| `js/3-escena.js`        | Habitación 3D, luces y brillo                      |
-| `js/4-sonido.js`        | Música y efectos                                   |
-| `js/5-juego.js`         | Botones, menús y partida guardada                  |
+| `js/motor.js`           | Reglas, mercado, bot, noticias, asesores y boletín |
+| `js/escena.js`          | La habitación en 3D                                |
+| `js/juego.js`           | Botones, menús y partida guardada                  |
 | `pruebas/motor.test.js` | Pruebas automáticas del motor                      |
-| `lib/`, `fuentes/`      | Three.js y tipografías, con sus licencias          |
 
-Los números indican el orden de carga. El motor no toca la pantalla: solo cambia el estado `S`.
+Los dibujos, el sonido, la cámara y la partida guardada están en `Comun/`, porque los usan todas las
+fases. El motor no toca la pantalla: solo cambia el estado `S`.
 
 ## Por dónde empezar a leer
 
-En `js/1-motor.js`, por este orden:
+En `js/motor.js`, por este orden:
 
 1. `A`: los cuatro mercados, con precio inicial y volatilidad.
 2. `fresh()`: cómo es una partida nueva.

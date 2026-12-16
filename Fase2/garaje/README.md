@@ -1,48 +1,26 @@
 # Fase 2: el garaje
 
-Segundo nivel. Ya no operas con tu dinero: gestionas el de tus clientes, con un socio y gastos
-que pagar cada día.
+El dinero ya no es tuyo: es de tus clientes.
 
-**Objetivo:** cerrar un día con 3 clientes contentos (70 o más de confianza) y 750 € en caja.
+## Qué hay
 
-## Jugar
+- Hasta cuatro clientes, cada uno con su límite de pérdida, lo que espera ganar y a veces una norma propia.
+- Una socia o un socio, una persona contratada y hasta tres bots. Todos tienen ánimo y se cansan.
+- Cobras una parte fija al día y otra de éxito, solo si el cliente supera su mejor marca.
+- Alquiler, luz y sueldos se pagan cada día. Si te quedas sin caja, el banco te presta una vez; a la segunda, quiebra.
+- Operaciones a la baja, apagones, clientes con pánico y una empresa rival que tienta a tu gente.
 
-Arranca el juego completo desde la carpeta `JuegoTradding` (mira su README). Al terminar la
-habitación llegas aquí con tu dinero, tu socio y algunos muebles. También puedes entrar sin
-haberla terminado, con una partida básica.
+## Para completarla
 
-## Cómo funciona
+3 clientes contentos (confianza de 70 o más) y 660 € en caja, un mes de gastos.
 
-- **Clientes:** cada uno tiene un límite de pérdida, una ganancia que espera y, a veces, una norma.
-- **Ingresos:** una parte fija al día, que no cobras si pasas su límite, y otra de éxito.
-- **Quién lleva cada cuenta:** tú, tu socio (dos como mucho) o un bot. Se reparte tocando los
-  rótulos sobre las mesas.
-- **Socio:** tiene ánimo. Cansado, acierta como al azar.
-- **Gastos:** alquiler, luz y sueldo. El banco te presta una vez; la segunda, cierras.
+## Archivos
 
-## Qué hay en cada archivo
+| Archivo        | Contenido                                                    |
+| -------------- | ------------------------------------------------------------ |
+| `index.html`   | Carga los archivos comunes y los de esta fase                |
+| `js/escena.js` | El decorado 3D: muebles, luces y qué aparece con cada compra |
+| `js/juego.js`  | Los textos de la fase y el arranque                          |
 
-| Archivo | Contenido |
-|---|---|
-| `js/1-motor.js` | Reglas: mercado, clientes, socio, bots y cierre del día |
-| `js/2-dibujos.js` | Personajes pixelados |
-| `js/3-escena.js` | Garaje 3D, lluvia, luces y brillo |
-| `js/4-sonido.js` | Música y efectos |
-| `js/5-juego.js` | Botones, menús y partida guardada |
-| `pruebas/motor.test.js` | Pruebas automáticas del motor |
-
-## Por dónde empezar a leer
-
-En `js/1-motor.js`: `CLIENTES`, después `avanza()` (un minuto de juego) y `cierraDia()`
-(comisiones, confianza y gastos).
-
-## Cambios fáciles para practicar
-
-- Añade un cliente en `CLIENTES` y su dibujo en `W`, dentro de `js/2-dibujos.js`.
-- Cambia el alquiler o la meta: `ALQUILER` y `META_CAJA`.
-
-## Pendiente para la segunda parte
-
-- Contratar a otra persona
-- Posiciones cortas, para ganar cuando algo baja
-- Problemas del garaje: apagones, un rival y clientes en pánico
+Las reglas están en `Comun/js/empresa/motor.js`, los clientes y precios en `datos.js` y la pantalla en
+`juego.js`. Las comparten las fases 2 a 5. Para probar solo esta fase, usa el botón Pruebas.

@@ -540,3 +540,55 @@ dialog button small {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* Panel de pruebas */
+#pruebas-btn {
+  position: absolute;
+  left: 14px;
+  top: 112px;
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 13px;
+  background: #2e2525b0;
+  color: var(--soft);
+  z-index: 3;
+}
+#pruebas {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 148px;
+  max-width: 420px;
+  max-height: calc(100% - 158px);
+  overflow-y: auto;
+  background: var(--pan);
+  border: 2px solid #6b5a50;
+  border-radius: 12px;
+  padding: 12px;
+  z-index: 6;
+}
+#pruebas h3 {
+  font-size: 15px;
+  margin: 10px 0 4px;
+}
+#pruebas h3:first-child {
+  margin-top: 0;
+}
+#pruebas div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#pruebas button {
+  min-height: 40px;
+  font-size: 14px;
+  padding: 4px 10px;
+}
+#pruebas p {
+  font-size: 14px;
+  color: var(--soft);
+  margin-top: 8px;
+}
+#app.enmenu #pruebas-btn {
+  top: 14px;
+}
