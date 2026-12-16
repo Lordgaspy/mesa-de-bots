@@ -7,10 +7,10 @@ Empiezas en tu habitación con 1.000 € ficticios y creces ganando reputación.
 
 ## Fases
 
-| Carpeta | Nivel | Estado |
-|---|---|---|
-| `Fase1/habitacion` | Tu habitación | Terminada |
-| `Fase2/garaje` | El garaje: clientes, socio y gastos | Primera parte jugable |
+| Carpeta            | Nivel                               | Estado                |
+| ------------------ | ----------------------------------- | --------------------- |
+| `Fase1/habitacion` | Tu habitación                       | Terminada             |
+| `Fase2/garaje`     | El garaje: clientes, socio y gastos | Primera parte jugable |
 
 Cada fase tiene su código, su README y sus pruebas. `index.html` es la portada: recuerda en
 qué fase estabas y te lleva de una a otra.

@@ -129,7 +129,7 @@ const Escena = {
             if (k === key) return;
             k = key;
             t.g.clearRect(0, 0, w, h);
-            Dibujos.pon(t.g, L);
+            Dibujos.pon(t.g, typeof L === 'function' ? L() : L);
             t.needsUpdate = true;
           },
         };

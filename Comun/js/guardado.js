@@ -11,7 +11,14 @@ const RUTAS = {
 const Guardado = (() => {
   const CLAVE = 'mesa-de-bots';
   const CLAVE_RESPALDO = 'mesa-de-bots-respaldo';
-  const vacia = () => ({ version: 2, fase: 1, alcanzada: 1, habitacion: null, empresa: null });
+  const vacia = () => ({
+    version: 2,
+    fase: 1,
+    alcanzada: 1,
+    habitacion: null,
+    empresa: null,
+    inicioFase: null,
+  });
 
   // El navegador puede negar el almacenamiento: el juego sigue, pero sin guardar
   const leeClave = (clave) => {
@@ -58,6 +65,9 @@ const Guardado = (() => {
   function irA(fase, cambios = {}) {
     guarda({ ...cambios, fase, alcanzada: Math.max(lee().alcanzada, fase) });
     cerrado = true;
+    recarga(fase);
+  }
+  function recarga(fase) {
     try {
       if (parent !== window && parent.cambiarFase) return parent.cambiarFase(fase);
     } catch {
@@ -83,5 +93,5 @@ const Guardado = (() => {
     }
     return p;
   }
-  return { lee, guarda, irA, respalda, recupera, hayRespaldo };
+  return { lee, guarda, irA, recarga, respalda, recupera, hayRespaldo };
 })();

@@ -22,14 +22,14 @@ haberla terminado, con una partida básica.
 
 ## Qué hay en cada archivo
 
-| Archivo | Contenido |
-|---|---|
-| `js/1-motor.js` | Reglas: mercado, clientes, socio, bots y cierre del día |
-| `js/2-dibujos.js` | Personajes pixelados |
-| `js/3-escena.js` | Garaje 3D, lluvia, luces y brillo |
-| `js/4-sonido.js` | Música y efectos |
-| `js/5-juego.js` | Botones, menús y partida guardada |
-| `pruebas/motor.test.js` | Pruebas automáticas del motor |
+| Archivo                 | Contenido                                               |
+| ----------------------- | ------------------------------------------------------- |
+| `js/1-motor.js`         | Reglas: mercado, clientes, socio, bots y cierre del día |
+| `js/2-dibujos.js`       | Personajes pixelados                                    |
+| `js/3-escena.js`        | Garaje 3D, lluvia, luces y brillo                       |
+| `js/4-sonido.js`        | Música y efectos                                        |
+| `js/5-juego.js`         | Botones, menús y partida guardada                       |
+| `pruebas/motor.test.js` | Pruebas automáticas del motor                           |
 
 ## Por dónde empezar a leer
 

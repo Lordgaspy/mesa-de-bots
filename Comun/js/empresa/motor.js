@@ -99,7 +99,8 @@ const Motor = (() => {
     entre(
       0.58 +
         0.045 * e.departamentos.trading.nivel +
-        (e.tecnologias.includes('predictor') ? 0.05 : 0) -
+        (e.tecnologias.includes('predictor') ? 0.05 : 0) +
+        0.004 * numBots(e) -
         0.25 * exceso(e, 'trading'),
       0.35,
       0.92,
@@ -376,6 +377,8 @@ const Motor = (() => {
       const n = Number(gestor.slice(3));
       if (!(n >= 1 && n <= Math.min(3, numBots(e)))) return 'Todavía no tienes ese bot.';
       if (cuentasDe(e, gestor).length) return 'Ese bot ya lleva otra cuenta.';
+    } else if (gestor === 'torre') {
+      if (e.fase < 5) return 'Todavía no tienes una torre.';
     } else if (gestor !== 'tu') {
       const p = persona(e, gestor);
       if (!p || p.rol !== 'gestor') return 'Esa persona no lleva cuentas.';
@@ -910,7 +913,8 @@ const Motor = (() => {
   // ---------- Cambio de fase ----------
   function subeFase({ e, azar, di }, forzado) {
     if (e.fase >= 5) return 'Ya estás en la última fase.';
-    if (!forzado && e.final !== 'ganado') return 'Aún no has cumplido los objetivos.';
+    if (!forzado && e.final !== 'ganado' && !(e.final === 'visto' && objetivoCumplido(e)))
+      return 'Aún no has cumplido los objetivos.';
     e.fase++;
     e.final = '';
     e.deuda = e.impagos = e.expediente = 0;
