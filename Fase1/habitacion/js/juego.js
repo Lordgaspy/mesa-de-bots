@@ -1,8 +1,8 @@
 // JUEGO: une motor, escena y sonido con los botones, los menús y la partida guardada.
 
+const Snd = creaSonido();
 {
   const $ = (i) => document.getElementById(i),
-    KEY = 'mesa-habitacion-v1',
     set = (i, t) => {
       const e = $(i);
       if (e.textContent !== t) e.textContent = t;
@@ -93,7 +93,7 @@
     `<div class="card row"><div><h3>Turno en la cafetería</h3><p>Ganas 30 €, pero pasan 3 horas sin que puedas operar. Uno al día, de 9:00 a 20:00.</p></div><button class="gold" id="job" style="flex:none;min-width:92px">Trabajar</button></div><h2 class="px" style="font-size:22px;margin:14px 0 8px">Siguiente nivel</h2><div class="card"><h3>Alquilar el garaje</h3><p>Necesitas 100 de reputación. Cierra el primer nivel.</p><button class="gold" id="win" style="width:100%;margin-top:10px">Dar el salto</button></div>`;
   $('advs').innerHTML = ADV.map(
     (v, k) =>
-      `<div class="card"><div class="row"><img class="av" alt="" src="${Pix.avatar(v.k)}"><div style="flex:1"><h3>${v.n}</h3><p>${v.d}</p><p id="vh${k}" style="color:var(--ink);font-weight:700"></p></div><button class="gold" id="vb${k}" style="flex:none"></button></div><div id="vt${k}" style="margin-top:10px"><p id="vx${k}" style="color:var(--sun);font-weight:700"></p><button class="gold" id="vc${k}" style="width:100%;margin-top:8px"></button></div></div>`,
+      `<div class="card"><div class="row"><img class="av" alt="" src="${Dibujos.avatar(v.k)}"><div style="flex:1"><h3>${v.n}</h3><p>${v.d}</p><p id="vh${k}" style="color:var(--ink);font-weight:700"></p></div><button class="gold" id="vb${k}" style="flex:none"></button></div><div id="vt${k}" style="margin-top:10px"><p id="vx${k}" style="color:var(--sun);font-weight:700"></p><button class="gold" id="vc${k}" style="width:100%;margin-top:8px"></button></div></div>`,
   ).join('');
   const n0 = (x) =>
     x < 1e4
@@ -428,15 +428,7 @@
     say('rev', 'Publicas un análisis (+4).');
     draw();
   };
-  // Cambia de fase. La portada (index.html de la raíz) muestra cada fase en un marco
-  function irA(ruta) {
-    save();
-    try {
-      if (parent !== window && parent.cambiarFase) return parent.cambiarFase(ruta);
-    } catch {}
-    location.href = '../../' + ruta;
-  }
-  const GARAJE = 'Fase2/garaje/index.html';
+  const alGaraje = () => Guardado.irA(2, { habitacion: S });
   const finale = () => {
     const R = report(S),
       pal = ['', 'Leo', 'Sara'][S.pal] || '',
@@ -447,7 +439,7 @@
         `. ${mins(S.secs)} de juego.`;
     S.notaFinal = R.m;
     ask(R.t + ': ' + nf(R.m, 1), '', [
-      ['Ir al garaje', 'Empieza el segundo nivel', () => irA(GARAJE)],
+      ['Ir al garaje', 'Empieza el segundo nivel', alGaraje],
       [
         'Copiar mi boletín',
         '',
@@ -711,7 +703,7 @@
       ['Cancelar', '', menu],
     ]);
   };
-  $('mgar').onclick = () => irA(GARAJE);
+  $('mgar').onclick = alGaraje;
   $('reset').onclick = menu;
   const IN = [
     'Tienes 18 años, un ordenador viejo y muchas ganas.',
@@ -750,9 +742,7 @@
   }
   function save() {
     S.at = Date.now();
-    try {
-      localStorage.setItem(KEY, JSON.stringify(S));
-    } catch {}
+    Guardado.guarda({ habitacion: S });
   }
   const choose = (d) => {
     Room.mood('think', 600);
@@ -799,12 +789,8 @@
     }
     draw();
   }
-  function start(d) {
-    let s = d?.v === 1 ? d : null;
-    if (!s)
-      try {
-        s = JSON.parse(localStorage.getItem(KEY));
-      } catch {}
+  function start() {
+    const s = Guardado.lee().habitacion;
     S = s?.v === 1 ? { ...fresh(), ...s } : fresh();
     S.up = { ...fresh().up, ...S.up };
     S.casa = { ...fresh().casa, ...S.casa };
@@ -813,8 +799,7 @@
     fuera = S.at ? Math.min(28800, (Date.now() - S.at) / 1000) : 0;
     drawLog();
     draw();
-    if (d?.v === 1 && S.intro) last = Date.now();
-    else menu();
+    menu();
     setInterval(loop, 250);
   }
   // Al seguir una partida, los cursos han rendido algo en tu ausencia
@@ -831,9 +816,6 @@
     fuera = 0;
   }
   addEventListener('pagehide', () => S && save());
-  const hot = window.claude?.hot;
-  hot?.snapshot?.(() => S);
-  if (hot?.ready) hot.ready(start);
-  else start(hot?.data);
+  start();
   document.fonts?.ready.then(() => S && draw());
 }

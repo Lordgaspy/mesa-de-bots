@@ -1,14 +1,13 @@
 // DIBUJOS: personajes pixelados hechos con rectángulos.
-
 // Dibujos pixelados: cada figura es una lista de rectángulos [x,y,ancho,alto,color]
-const Pix = (() => {
+const Dibujos = (() => {
   const O = '#1d1216';
   const put = (g, L) =>
     L.forEach(([x, y, w, h, c]) => {
       g.fillStyle = c;
       g.fillRect(x, y, w, h);
     });
-  // Cabeza de frente, 13x13. Sirve para el chico, los amigos y los asesores
+  // Cabeza de frente, 13x13. Sirve para el chico, los amigos y los clientes
   const head = (x, y, o, m = '') => {
     const { h, h2, s, s2 } = o,
       L = [
@@ -58,7 +57,17 @@ const Pix = (() => {
   };
   const W = {
     yo: { h: '#5a3220', h2: '#8a5233', s: '#f0b78d', s2: '#cf8a66', ph: 1 },
-    leo: { h: '#e0953c', h2: '#ffc56b', s: '#f3c5a0', s2: '#d29a78', gl: 1, t: '#3f8f5d', t2: '#2c6844' },
+    leo: {
+      h: '#e0953c',
+      h2: '#ffc56b',
+      s: '#f3c5a0',
+      s2: '#d29a78',
+      gl: 1,
+      t: '#3f8f5d',
+      t2: '#2c6844',
+      t3: '#6cc08c',
+      h3: '#b5702a',
+    },
     sara: {
       h: '#2b1b2c',
       h2: '#57385a',
@@ -68,6 +77,8 @@ const Pix = (() => {
       b: '#c9654f',
       t: '#c9474f',
       t2: '#8f2f3b',
+      t3: '#ee7a7d',
+      h3: '#1a1019',
     },
     rosa: {
       h: '#a9a3ad',
@@ -88,11 +99,28 @@ const Pix = (() => {
       t: '#40707f',
       t2: '#2c505c',
     },
+    carmen: {
+      h: '#cfc9d4',
+      h2: '#f1edf4',
+      s: '#f0c4a3',
+      s2: '#cb9778',
+      bun: 1,
+      gl: 1,
+      b: '#e8957a',
+      t: '#7a5a9c',
+      t2: '#573f73',
+    },
+    hugo: { h: '#4fb7c9', h2: '#8be0ea', s: '#e6ab80', s2: '#c08560', ph: 1, t: '#2a2733', t2: '#4a3a7a' },
+    paco: { h: '#4a3128', h2: '#6e4a3b', s: '#e0a37c', s2: '#b87b58', beard: 1, t: '#f4ead9', t2: '#d8ccb8' },
+    ines: { h: '#d9a24a', h2: '#f7cf7f', s: '#f3c5a0', s2: '#d29a78', long: 1, t: '#3f7f95', t2: '#f4ead9' },
+    tomas: { h: '#2b2426', h2: '#4a3f42', s: '#a86a48', s2: '#834f34', t: '#e3b23f', t2: '#a87d22' },
+    marta: { h: '#a3402f', h2: '#d0614a', s: '#f3cdb0', s2: '#d2a080', bun: 1, t: '#30363f', t2: '#e58a5b' },
     ivan: { h: '#f2cf6e', h2: '#fff0b0', s: '#f0b78d', s2: '#cf8a66', t: '#e36a3f', t2: '#a9452a' },
   };
   const CH = [
       ['#39456f', '#2a3354', '#56659a'],
       ['#c23b45', '#1f1a20', '#ff7a6b'],
+      ['#4c5a52', '#333d38', '#71857a'],
     ],
     H = '#e07f35',
     H2 = '#b65c22',
@@ -100,8 +128,13 @@ const Pix = (() => {
     J = '#3d5f94',
     J2 = '#2b4470';
   // Chico de espaldas, en tres cuartos, tecleando
-  const back = (f, k = 0) => {
+  const back = (f, k = 0, o = W.yo) => {
     const [C1, C2, C3] = CH[k],
+      { h: PE, h2: P2, s: SK, s2: S2 } = o,
+      H = o.t || '#e07f35',
+      H2 = o.t2 || '#b65c22',
+      H3 = o.t3 || '#f7a95b',
+      P3 = o.h3 || '#43241a',
       a = f ? 1 : 0,
       b = f === 2 ? 1 : 0;
     return [
@@ -134,7 +167,7 @@ const Pix = (() => {
       [21, 23 + b, 7, 2, H],
       [21, 23 + b, 7, 1, H3],
       [28, 22 + b + a, 4, 3, O],
-      [28, 23 + b + a, 3, 1, W.yo.s],
+      [28, 23 + b + a, 3, 1, SK],
       ...(k
         ? [
             [4, 10, 9, 8, O],
@@ -154,27 +187,40 @@ const Pix = (() => {
       [9, 1, 14, 14, O],
       [8, 3, 16, 10, O],
       [10, 0, 11, 2, O],
-      [10, 2, 12, 12, W.yo.h],
-      [9, 4, 2, 8, W.yo.h],
-      [10, 1, 10, 2, W.yo.h],
-      [11, 2, 6, 1, W.yo.h2],
-      [12, 4, 3, 1, W.yo.h2],
-      [16, 3, 3, 1, W.yo.h2],
-      [10, 11, 9, 3, '#43241a'],
-      [13, 7, 2, 1, W.yo.h2],
-      [11, 9, 2, 1, '#43241a'],
-      [16, 10, 2, 1, '#43241a'],
-      [20, 7, 3, 6, W.yo.s],
-      [21, 6, 2, 1, W.yo.s],
-      [20, 12, 3, 1, W.yo.s2],
-      [23, 8, 1, 2, W.yo.s],
+      [10, 2, 12, 12, PE],
+      [9, 4, 2, 8, PE],
+      [10, 1, 10, 2, PE],
+      [11, 2, 6, 1, P2],
+      [12, 4, 3, 1, P2],
+      [16, 3, 3, 1, P2],
+      [10, 11, 9, 3, P3],
+      [13, 7, 2, 1, P2],
+      [11, 9, 2, 1, P3],
+      [16, 10, 2, 1, P3],
+      [20, 7, 3, 6, SK],
+      [21, 6, 2, 1, SK],
+      [20, 12, 3, 1, S2],
+      [23, 8, 1, 2, SK],
       [22, 8, 1, 2, O],
-      [15, 0, 3, 1, '#2f8f86'],
-      [16, 1, 3, 4, '#2f8f86'],
-      [16, 1, 1, 4, '#62c9ba'],
-      [15, 5, 5, 7, O],
-      [16, 6, 3, 5, '#2f8f86'],
-      [16, 6, 1, 3, '#8ff0de'],
+      ...(o.long
+        ? [
+            [8, 11, 13, 12, O],
+            [9, 11, 11, 11, PE],
+            [10, 12, 1, 9, P2],
+            [14, 13, 1, 8, P3],
+            [18, 12, 2, 8, P3],
+          ]
+        : []),
+      ...(o.ph
+        ? [
+            [15, 0, 3, 1, '#2f8f86'],
+            [16, 1, 3, 4, '#2f8f86'],
+            [16, 1, 1, 4, '#62c9ba'],
+            [15, 5, 5, 7, O],
+            [16, 6, 3, 5, '#2f8f86'],
+            [16, 6, 1, 3, '#8ff0de'],
+          ]
+        : []),
     ];
   };
   // Chico girado hacia nosotros
@@ -302,5 +348,5 @@ const Pix = (() => {
     );
     return c.toDataURL();
   };
-  return { put, back, front, stand, cat, avatar, W };
+  return { pon: put, espaldas: back, frente: front, pie: stand, gato: cat, avatar, W };
 })();

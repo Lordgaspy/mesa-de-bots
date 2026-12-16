@@ -1,142 +1,8 @@
-// ESCENA: la habitación en 3D, las luces y el brillo.
-// Escena 3D. Si falla WebGL, el juego sigue sin ella.
+// ESCENA: la habitación. Solo dibuja lo que dice el estado; no decide nada del juego.
 const Room = (() => {
   try {
-    const cv = document.getElementById('cv'),
-      T = THREE;
-    T.ColorManagement.legacyMode = false;
-    const R = new T.WebGLRenderer({ canvas: cv, antialias: false });
-    R.shadowMap.enabled = true;
-    R.shadowMap.type = T.PCFSoftShadowMap;
-    R.shadowMap.autoUpdate = false;
-    const sc = new T.Scene();
-    sc.background = new T.Color('#120c0d');
-    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100),
-      calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    const M = {},
-      mat = (c, e, n = 1) =>
-        (M[c + e + n] ??= new T.MeshLambertMaterial({ color: c, emissive: e || 0, emissiveIntensity: n }));
-    const lit = (c, n) =>
-      (M['b' + c + n] ??= new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(n) }));
-    const G = new T.BoxGeometry(1, 1, 1),
-      add = (g, m, x, y, z, p = sc) => {
-        const o = new T.Mesh(g, typeof m === 'string' ? mat(m) : m);
-        o.position.set(x, y, z);
-        o.castShadow = o.receiveShadow = true;
-        p.add(o);
-        return o;
-      };
-    const box = (w, h, d, c, x, y, z, p = sc) => {
-      const m = add(G, c, x, y + h / 2, z, p);
-      m.scale.set(w, h, d);
-      return m;
-    };
-    // Caja con cantos redondeados: tela, plástico y muebles dejan de parecer cubos
-    const rb = (w, h, d, r, c, x, y, z, p = sc) => {
-      const g = new T.BoxGeometry(w, h, d, 6, 6, 6),
-        a = g.attributes.position,
-        n = g.attributes.normal,
-        v = new T.Vector3(),
-        q = new T.Vector3(),
-        L = [w / 2 - r, h / 2 - r, d / 2 - r];
-      for (let i = 0; i < a.count; i++) {
-        v.fromBufferAttribute(a, i);
-        const s = [w, h, d],
-          e = ['x', 'y', 'z'].map((k, j) => {
-            const t = v[k] / (s[j] / 2);
-            const A = Math.abs(t);
-            return Math.sign(t) * (A > 0.99 ? s[j] / 2 : A > 0.6 ? L[j] + r * 0.55 : A > 0.3 ? L[j] : 0);
-          });
-        v.set(...e);
-        q.set(
-          Math.max(-L[0], Math.min(L[0], v.x)),
-          Math.max(-L[1], Math.min(L[1], v.y)),
-          Math.max(-L[2], Math.min(L[2], v.z)),
-        );
-        v.sub(q);
-        if (v.lengthSq() < 1e-9) v.fromBufferAttribute(n, i);
-        v.normalize();
-        n.setXYZ(i, v.x, v.y, v.z);
-        v.multiplyScalar(r).add(q);
-        a.setXYZ(i, v.x, v.y, v.z);
-      }
-      return add(g, c, x, y + h / 2, z, p);
-    };
-    const cyl = (a, b, h, c, x, y, z, p = sc, n = 18) =>
-        add(new T.CylinderGeometry(a, b, h, n), c, x, y + h / 2, z, p),
-      ball = (r, c, x, y, z, p = sc) => add(new T.SphereGeometry(r, 18, 14), c, x, y, z, p);
-    const grp = (x = 0, y = 0, z = 0, p = sc) => {
-      const g = new T.Group();
-      g.position.set(x, y, z);
-      p.add(g);
-      return g;
-    };
-    const tex = (w, h, f, near) => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const g = c.getContext('2d');
-      f(g, w, h);
-      const t = new T.CanvasTexture(c);
-      t.encoding = T.sRGBEncoding;
-      if (near) {
-        t.magFilter = T.NearestFilter;
-        t.generateMipmaps = false;
-        t.minFilter = T.LinearFilter;
-      }
-      t.g = g;
-      return t;
-    };
-    const pane = (w, h, t, x, y, z, ry = 0, p = sc, n = 1) => {
-      const m = new T.Mesh(
-        new T.PlaneGeometry(w, h),
-        new T.MeshBasicMaterial({ map: t, color: new T.Color(n, n, n) }),
-      );
-      m.position.set(x, y, z);
-      m.rotation.y = ry;
-      p.add(m);
-      return m;
-    };
-    const poster = (w, h, t, x, y, z) => {
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ map: t }));
-      m.position.set(x, y, z);
-      m.receiveShadow = true;
-      sc.add(m);
-      return m;
-    };
-    // Personaje plano que siempre mira a la cámara y recibe las luces
-    const sprites = [],
-      sprite = (w, h, u, x, y, z) => {
-        const t = tex(w, h, () => {}, 1),
-          m = new T.Mesh(
-            new T.PlaneGeometry(w * u, (h * u) / 0.84),
-            new T.MeshLambertMaterial({
-              map: t,
-              alphaTest: 0.5,
-              emissive: '#ffffff',
-              emissiveMap: t,
-              emissiveIntensity: 0.5,
-              side: T.DoubleSide,
-            }),
-          );
-        m.position.set(x, y + (h * u) / 0.84 / 2, z);
-        m.castShadow = true;
-        sc.add(m);
-        let k;
-        const o = {
-          m,
-          show(key, L) {
-            if (k === key) return;
-            k = key;
-            t.g.clearRect(0, 0, w, h);
-            Pix.put(t.g, L);
-            t.needsUpdate = true;
-          },
-        };
-        sprites.push(o);
-        return o;
-      };
-
+    const esc = Escena.crea(document.getElementById('cv')),
+      { T, sc, calm, lit, add, box, rb, cyl, ball, grp, tex, pane, poster, sprite, sombras, curva } = esc;
     // Suelo y paredes
     const wood = tex(512, 512, (g) => {
       const q = [143, 92, 60];
@@ -718,198 +584,41 @@ const Room = (() => {
       box(w * 0.3, h * 0.16, 0.01, '#7a5230', w * 0.22, h * 0.18, w * 0.43, g);
     });
     cajas.visible = false;
+
     // Luces
-    const hemi = new T.HemisphereLight('#8f9be0', '#5a3222', 0.7);
-    sc.add(hemi);
-    const key = new T.SpotLight('#ffc78a', 1.2, 30, 0.72, 0.8, 1);
-    key.position.set(4.5, 10, 5);
-    key.target.position.set(0, 0, -1);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.bias = -0.0012;
-    key.shadow.normalBias = 0.02;
-    key.shadow.radius = 3;
-    key.shadow.camera.near = 3;
-    sc.add(key, key.target);
-    const pl = (c, i, d, x, y, z) => {
-      const l = new T.PointLight(c, i, d, 2);
-      l.position.set(x, y, z);
-      sc.add(l);
-      return l;
-    };
-    const nl = pl('#ff9a42', 3.1, 9, -1.9, 1.9, -3);
-    const ml = pl('#ffc070', 2.4, 6, 2.25, 2.3, -2.5);
+    const { hemi, key } = esc.luces(),
+      pl = esc.luz;
+    const nl = pl('#ff9a42', 3.1, 9, -1.9, 1.9, -3),
+      ml = pl('#ffc070', 2.4, 6, 2.25, 2.3, -2.5);
     pl('#ffb35e', 2, 5, 3.5, 1.95, -2.5);
     const wl = pl('#7f9be0', 3, 8, -4.2, 3.1, -1.7),
       pcL = pl('#ff8a4a', 0, 3.5, 4.4, 0.8, -2.2),
       shL = pl('#ffb45e', 0, 5, -3.6, 2, 1.8);
     pl('#ff9d5a', 1.6, 7, 1, 4, -3.2);
-    // Brillo: se aísla lo más luminoso, se difumina y se suma a la imagen
-    const q2 = new T.Scene(),
-      qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
-      qm = new T.Mesh(new T.PlaneGeometry(2, 2));
-    qm.frustumCulled = false;
-    q2.add(qm);
-    const sh = (u, f) =>
-      new T.ShaderMaterial({
-        uniforms: u,
-        vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-        fragmentShader: 'varying vec2 v;uniform sampler2D t;' + f,
-        depthTest: false,
-        depthWrite: false,
-      });
-    const mB = sh(
-      { t: { value: null } },
-      'void main(){vec3 c=min(texture2D(t,v).rgb,vec3(6.));float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.75,1.5,l),1.);}',
-    );
-    const mG = sh(
-      { t: { value: null }, d: { value: new T.Vector2() } },
-      'uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb*.227;c+=(texture2D(t,v+d*1.385).rgb+texture2D(t,v-d*1.385).rgb)*.316;c+=(texture2D(t,v+d*3.231).rgb+texture2D(t,v-d*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}',
-    );
-    const mF = sh(
-      { t: { value: null }, b: { value: null }, b2: { value: null }, k: { value: 1 } },
-      'uniform sampler2D b;uniform sampler2D b2;uniform float k;void main(){vec3 c=texture2D(t,v).rgb+texture2D(b,v).rgb*.4+texture2D(b2,v).rgb*.45;c=mix(c,1.-exp(-c*1.25),.6);vec2 p=v-.5;c*=(1.-dot(p,p)*.75)*k;c=mix(12.92*c,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(vec3(.0031308),c));gl_FragColor=vec4(c,1.);}',
-    );
-    let type = T.HalfFloatType;
-    {
-      const t = new T.WebGLRenderTarget(4, 4, { type }),
-        gl = R.getContext();
-      R.setRenderTarget(t);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) type = T.UnsignedByteType;
-      R.setRenderTarget(null);
-      t.dispose();
-    }
-    const rt = (s) => new T.WebGLRenderTarget(4, 4, { type, samples: s }),
-      r0 = rt(4),
-      a1 = rt(0),
-      a2 = rt(0),
-      c1 = rt(0),
-      c2 = rt(0);
-    const pass = (m, src, dst, dx, dy) => {
-      qm.material = m;
-      m.uniforms.t.value = src.texture;
-      if (m === mG) m.uniforms.d.value.set(dx, dy);
-      R.setRenderTarget(dst);
-      R.render(q2, qc);
-    };
-    function paint() {
-      R.setRenderTarget(r0);
-      R.render(sc, cam);
-      pass(mB, r0, a1);
-      pass(mG, a1, a2, 1 / a1.width, 0);
-      pass(mG, a2, a1, 0, 1 / a1.height);
-      pass(mG, a1, c1, 1.5 / c1.width, 0);
-      pass(mG, c1, c2, 0, 1.5 / c1.height);
-      pass(mG, c2, c1, 2.5 / c1.width, 0);
-      pass(mG, c1, c2, 0, 2.5 / c1.height);
-      mF.uniforms.b.value = a1.texture;
-      mF.uniforms.b2.value = c2.texture;
-      pass(mF, r0, null);
-    }
-
-    const V = new T.Vector3();
-    let yaw = Math.PI / 4,
-      yawT = yaw,
-      ys = 0,
-      zoom = 1,
-      cx = 0,
-      cy = 1.6,
-      cz = -0.2,
-      focus = 0,
-      mood = '',
+    let mood = '',
       moodT = 0,
       boost = 0,
       sil = 0,
-      fin = 0,
-      dim = 1,
-      down = 0,
       blocked = 0,
-      zz = 0,
-      ring = 0;
-    function size() {
-      const w = cv.parentElement.clientWidth,
-        h = cv.parentElement.clientHeight;
-      if (!w || !h) return;
-      const r = Math.min(devicePixelRatio || 1, 2);
-      R.setPixelRatio(r);
-      R.setSize(w, h, false);
-      const W = (w * r) | 0,
-        H = (h * r) | 0;
-      r0.setSize(W, H);
-      a1.setSize(W >> 2, H >> 2);
-      a2.setSize(W >> 2, H >> 2);
-      c1.setSize(W >> 3, H >> 3);
-      c2.setSize(W >> 3, H >> 3);
-      zz = w / h;
-    }
-    const ro = new ResizeObserver(size);
-    ro.observe(cv.parentElement);
-    size();
-    let drag = null;
-    cv.onpointerdown = (e) => {
-      down = [e.clientX, e.clientY];
-      drag = { x: e.clientX, y: yawT };
-      cv.setPointerCapture(e.pointerId);
-    };
-    cv.onpointermove = (e) => {
-      if (drag) yawT = Math.max(0.35, Math.min(1.22, drag.y - (e.clientX - drag.x) * 0.005));
-    };
-    cv.onpointercancel = () => (drag = null);
-    cv.onpointerup = (e) => {
-      drag = null;
-      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
-      const b = cv.getBoundingClientRect();
-      V.set(-3.45, 1.2, -0.55).project(cam);
-      const x = ((V.x + 1) / 2) * b.width,
-        y = ((1 - V.y) / 2) * b.height;
-      if (Math.hypot(e.clientX - b.left - x, e.clientY - b.top - y) < 30) api.oncat?.(x, y);
-    };
-    let lastF = 0;
-    function frame(now) {
-      requestAnimationFrame(frame);
-      if (now - lastF < 30 || !zz) return;
-      const dt = Math.min(0.1, (now - lastF) / 1000);
-      lastF = now;
-      const t = now / 1000,
-        k = calm ? 1 : 1 - Math.exp(-dt * 4);
-      yaw += (yawT - yaw) * k;
-      zoom += ((focus ? 0.42 : 1) - zoom) * k * 0.6;
-      const tx = focus ? 2.1 : 0,
-        ty = focus ? 1.9 : zz < 1.15 ? 2.5 : 1.95,
-        tz = focus ? -2.8 : -0.2;
-      cx += (tx - cx) * k * 0.6;
-      cy += (ty - cy) * k * 0.6;
-      cz += (tz - cz) * k * 0.6;
-      const HW = (zz < 1.15 ? 6.9 : Math.max(6.9, 6.9 * zz)) * zoom;
-      cam.left = -HW;
-      cam.right = HW;
-      cam.top = HW / zz;
-      cam.bottom = -HW / zz;
-      cam.position.set(cx + Math.sin(yaw) * 20, cy + 14, cz + Math.cos(yaw) * 20);
-      cam.lookAt(cx, cy, cz);
-      cam.updateProjectionMatrix();
-      for (const s of sprites) s.m.rotation.y = yaw;
-      if (Math.abs(yaw - ys) > 0.03) {
-        ys = yaw;
-        R.shadowMap.needsUpdate = true;
-      }
-      dim += ((fin ? 0.32 : 1) - dim) * (calm ? 1 : 1 - Math.exp(-dt * 1.1));
-      mF.uniforms.k.value = dim;
+      ring = 0,
+      key0 = '',
+      hr = -1,
+      palK = '',
+      ck = '',
+      tk = null;
+    function cada(t, dt) {
       if (moodT > 0) moodT -= dt;
       else mood = '';
       boost = Math.max(0, boost - dt);
       const f = calm ? 0 : Math.floor(t * (boost ? 14 : 5)) % 3;
-      if (mood) {
-        hero.show(mood + sil, Pix.front(mood, sil));
-        hero.m.position.y = 1.424 + (mood === 'win' && !calm ? Math.abs(Math.sin(t * 9)) * 0.14 : 0);
-      } else {
-        hero.show('b' + f + sil, Pix.back(f, sil));
-        hero.m.position.y = 1.424;
-      }
-      gato.show('g' + (calm ? 0 : Math.floor(t * 0.8) % 2), Pix.cat(calm ? 0 : Math.floor(t * 0.8) % 2));
+      if (mood) hero.show(mood + sil, Dibujos.frente(mood, sil));
+      else hero.show('b' + f + sil, Dibujos.espaldas(f, sil));
+      hero.m.position.y = 1.424 + (mood === 'win' && !calm ? Math.abs(Math.sin(t * 9)) * 0.14 : 0);
+      const g = calm ? 0 : Math.floor(t * 0.8) % 2;
+      gato.show('g' + g, Dibujos.gato(g));
       if (palK) {
         const p = calm ? 0 : Math.floor(t * 1.6) % 2;
-        pal.show(palK + p, Pix.stand(Pix.W[palK], p));
+        pal.show(palK + p, Dibujos.pie(Dibujos.W[palK], p));
       }
       if (!calm) {
         rh.rotation.y = blocked ? 0 : Math.sin(t * 1.3) * 0.5;
@@ -917,19 +626,10 @@ const Room = (() => {
       }
       phG.visible = ring > 0 && (calm || Math.floor(t * 4) % 2 === 0);
       ring = Math.max(0, ring - dt);
-      paint();
-      V.set(2.28, 3, -1.85).project(cam);
-      api.at = [((V.x + 1) / 2) * cv.clientWidth, ((1 - V.y) / 2) * cv.clientHeight];
-      api.onframe?.();
     }
-    let key0 = '',
-      hr = -1,
-      palK = '',
-      ck = '',
-      tk = null;
     const api = {
       at: [0, 0],
-      focus: (v) => (focus = v),
+      focus: (v) => esc.enfoca(v ? { x: 2.1, y: 1.9, z: -2.8, zoom: 0.42 } : null),
       mood: (m, s = 2.2) => {
         mood = m;
         moodT = s;
@@ -937,28 +637,14 @@ const Room = (() => {
       boost: () => (boost = 0.5),
       ring: () => (ring = 6),
       end(v) {
-        fin = v;
+        esc.apaga(v);
         cajas.visible = !!v;
-        R.shadowMap.needsUpdate = true;
+        sombras();
       },
       draw(S, sel) {
         const g = chart.g,
           a = S.a[sel],
-          plot = (g, h, c, w = 256, H = 160, top = 44) => {
-            const lo = Math.min(...h),
-              hi = Math.max(...h);
-            g.strokeStyle = c;
-            g.lineWidth = 4;
-            g.lineJoin = 'round';
-            g.beginPath();
-            h.forEach((p, i) =>
-              g[i ? 'lineTo' : 'moveTo'](
-                8 + (i / (h.length - 1)) * (w - 16),
-                H - 12 - ((p - lo) / (hi - lo || 1)) * (H - top - 14),
-              ),
-            );
-            g.stroke();
-          };
+          plot = curva;
         g.fillStyle = '#1c1311';
         g.fillRect(0, 0, 256, 160);
         g.strokeStyle = '#4a3626';
@@ -1081,15 +767,21 @@ const Room = (() => {
           palK = ['', 'leo', 'sara'][S.pal] || '';
           pal.m.visible = !!palK;
           ml.intensity = 2.4 + S.up.mon * 0.4;
-          R.shadowMap.needsUpdate = true;
+          sombras();
         }
       },
     };
-    requestAnimationFrame(frame);
+
+    esc.alPintar = () => {
+      api.at = esc.puntos.yo;
+      api.onframe?.();
+    };
+    esc.alTocar = (n, x, y) => api.oncat?.(x, y);
+    esc.inicia({ cada, zonas: { yo: [2.28, 3, -1.85] }, tocables: { gato: [[-3.45, 1.2, -0.55], 30] } });
     return api;
   } catch (e) {
     console.warn('Sin 3D:', e.message);
     document.getElementById('no3d').hidden = false;
-    return { at: [-999, 0], focus() {}, mood() {}, boost() {}, ring() {}, draw() {} };
+    return { at: [-999, 0], focus() {}, mood() {}, boost() {}, ring() {}, end() {}, draw() {} };
   }
 })();

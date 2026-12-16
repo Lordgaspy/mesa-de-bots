@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const codigo = fs.readFileSync(path.join(__dirname, '../js/1-motor.js'), 'utf8');
+const codigo = fs.readFileSync(path.join(__dirname, '../js/motor.js'), 'utf8');
 const m = new Function(
   codigo +
     ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep}',
@@ -34,7 +34,12 @@ test('no se puede gastar más efectivo del que hay', () => {
 
 test('la bolsa abre a las 9:00 y cierra a las 17:30; Bitcoin no cierra', () => {
   const S = m.fresh();
-  for (const [minuto, abierta] of [[539, false], [540, true], [1049, true], [1050, false]]) {
+  for (const [minuto, abierta] of [
+    [539, false],
+    [540, true],
+    [1049, true],
+    [1050, false],
+  ]) {
     S.t = minuto;
     assert.equal(m.openA(S, 1), abierta);
     assert.ok(m.openA(S, 0));

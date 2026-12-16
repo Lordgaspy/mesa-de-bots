@@ -1,7 +1,7 @@
 // SONIDO: música y efectos generados en el navegador.
 
 // Sonido generado en el navegador: nada que descargar
-const Snd = (() => {
+const creaSonido = ({ conLluvia = false } = {}) => {
   let c,
     out,
     mus,
@@ -27,6 +27,7 @@ const Snd = (() => {
       mus.connect(g);
       g.connect(out);
       bar();
+      if (conLluvia) lluvia();
     } catch {
       c = null;
     }
@@ -43,6 +44,24 @@ const Snd = (() => {
     g.connect(to);
     o.start(t);
     o.stop(t + d + 0.05);
+  };
+  // Ruido filtrado en bucle: suena a lluvia sobre la chapa
+  const lluvia = () => {
+    const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate),
+      a = b.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = c.createGain();
+    f.type = 'lowpass';
+    f.frequency.value = 750;
+    g.gain.value = 0.045;
+    s.buffer = b;
+    s.loop = true;
+    s.connect(f);
+    f.connect(g);
+    g.connect(out);
+    s.start();
   };
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12),
     CH = [
@@ -99,6 +118,8 @@ const Snd = (() => {
     win: (t) => [523, 659, 784, 1047].forEach((f, i) => note(f, t + i * 0.08, 0.35, 0.1, 'triangle')),
     blk: (t) => [330, 262, 196].forEach((f, i) => note(f, t + i * 0.14, 0.4, 0.12, 'triangle')),
     ord: (t) => [660, 523].forEach((f, i) => note(f, t + i * 0.1, 0.25, 0.1)),
+    puerta: (t) => [196, 147].forEach((f, i) => note(f, t + i * 0.18, 0.25, 0.28, 'triangle')),
+    llama: (t) => [0, 0.16, 0.5, 0.66].forEach((d) => note(880, t + d, 0.12, 0.12, 'square')),
     op: (t) => note(440, t, 0.12, 0.06),
     rev: (t) => [587, 740].forEach((f, i) => note(f, t + i * 0.12, 0.4, 0.09)),
     agua: () => noise(1.6, 0.35, 2600),
@@ -135,4 +156,4 @@ const Snd = (() => {
       } else c?.suspend();
     },
   };
-})();
+};
