@@ -205,7 +205,8 @@ const Escena = {
       tocables = {},
       puntos = {},
       zonas = {};
-    let op = { ancho: 6.9, y: 1.95, yMovil: 2.5, z: -0.2, cada() {} },
+    // altura: cuánto mira desde arriba. giro: ángulo inicial
+    let op = { altura: 14, ancho: 6.9, y: 1.95, yMovil: 2.5, z: -0.2, cada() {} },
       foco = null,
       yaw = Math.PI / 4,
       yawT = yaw,
@@ -271,7 +272,8 @@ const Escena = {
           mejor = n;
         }
       }
-      if (mejor) esc.alTocar?.(mejor, x, y);
+      // Un objeto grande puede tener varios puntos: 'mesa', 'mesa~1', 'mesa~2'…
+      if (mejor) esc.alTocar?.(mejor.split('~')[0], x, y);
     };
     function frame(now) {
       if (!viva) return;
@@ -292,7 +294,7 @@ const Escena = {
       cam.right = HW;
       cam.top = HW / zz;
       cam.bottom = -HW / zz;
-      cam.position.set(cx + Math.sin(yaw) * 20, cy + 14, cz + Math.cos(yaw) * 20);
+      cam.position.set(cx + Math.sin(yaw) * 20, cy + op.altura, cz + Math.cos(yaw) * 20);
       cam.lookAt(cx, cy, cz);
       cam.updateProjectionMatrix();
       for (const s of sprites) s.m.rotation.y = yaw;
@@ -394,6 +396,7 @@ const Escena = {
       puntos,
       inicia(o) {
         op = { ...op, ...o };
+        if (o.giro) yaw = yawT = o.giro;
         Object.assign(tocables, o.tocables || {});
         Object.assign(zonas, o.zonas || {});
         sombras();

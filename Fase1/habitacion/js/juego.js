@@ -20,8 +20,7 @@ const Snd = creaSonido();
     last = Date.now(),
     acc = 0,
     busy = false,
-    saved = 0,
-    xpAcc = 0;
+    saved = 0;
   const say = (k, t) => {
     S.log.unshift(`Día ${1 + Math.floor(S.t / 1440)}, ${hm()}: ${t}`);
     S.log.length = Math.min(30, S.log.length);
@@ -802,6 +801,33 @@ const Snd = creaSonido();
     menu();
     setInterval(loop, 250);
   }
+  // Panel de pruebas
+  const prueba = (f) => () => {
+    if (!$('menu').hidden) return 'Entra primero en la partida.';
+    if ($('dlg').open) return 'Cierra antes el diálogo.';
+    f();
+    draw();
+    save();
+    return 'Hecho.';
+  };
+  creaPruebas({
+    velocidad: (v) => {
+      sp = v;
+      draw();
+    },
+    simula: (dias) =>
+      prueba(() => {
+        // Pasa el tiempo como si durmieras, hasta las 8:30 del día que toque
+        const fin = (Math.floor(S.t / 1440) + dias) * 1440 + 510;
+        while (S.t < fin) step(S, () => {}, true);
+      })(),
+    acciones: [
+      ['+500 €', prueba(() => (S.cash += 500)), 'mas-caja'],
+      ['+200 de experiencia', prueba(() => (S.xp += 200)), 'mas-experiencia'],
+      ['Reputación 100', prueba(() => (S.rep = 100)), 'reputacion'],
+      ['Noticia', prueba(() => (S.nn = S.t)), 'noticia'],
+    ],
+  });
   // Al seguir una partida, los cursos han rendido algo en tu ausencia
   function volver() {
     const x = rate(S) * fuera * 0.05;

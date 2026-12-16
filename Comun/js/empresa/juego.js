@@ -33,7 +33,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
 <section id="panel" aria-label="Panel de juego">
   <div class="tabs" role="tablist">${PESTANAS.map(([id, t]) => `<button role="tab" id="t-${id}">${t}</button>`).join('')}</div>
   <div id="body"><p id="tip"></p><div id="crisis" class="card aviso" hidden></div>${PESTANAS.map(([id]) => `<div id="p-${id}"></div>`).join('')}</div>
-  <div class="go"><button class="gold px" id="study">Trabajar<small id="sx"></small></button><div id="xpb"><span class="s">Experiencia</span><b class="px" id="xp">0</b><span class="s" id="xr"></span></div><button id="cerrar" style="grid-column:1/-1">Cerrar el día</button></div>
+  <div class="go"><button class="gold px" id="study">Trabajar<small id="sx"></small></button><div id="xpb"><span class="s">${TORRE ? 'Investigación' : 'Experiencia'}</span><b class="px" id="xp">0</b><span class="s" id="xr"></span></div><button id="cerrar" style="grid-column:1/-1">Cerrar el día</button></div>
 </section>`;
   if (!$('dlg')) {
     const d = document.createElement('dialog');
@@ -50,14 +50,14 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       maximumFractionDigits: d,
       useGrouping: 'always',
     }).format(x);
-  const eur = (x, d = 0) => `${num(x, d)} €`;
+  const eur = (x, d = 0) => `${num(x, d)}\u00a0€`;
   const corto = (x) =>
     Math.abs(x) < 1e5
       ? num(Math.floor(x), 0)
       : new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 }).format(x);
-  const eurCorto = (x) => `${corto(x)} €`;
+  const eurCorto = (x) => `${corto(x)}\u00a0€`;
   const conSigno = (x) => (Math.abs(x) < 0.5 ? '' : x < 0 ? '−' : '+') + eurCorto(Math.abs(x));
-  const pct = (x) => `${Math.abs(x) < 0.0005 ? '' : x < 0 ? '−' : '+'}${num(Math.abs(x) * 100, 1)} %`;
+  const pct = (x) => `${Math.abs(x) < 0.0005 ? '' : x < 0 ? '−' : '+'}${num(Math.abs(x) * 100, 1)}\u00a0%`;
   const pon = (id, t) => {
     const e = $(id);
     if (e && e.textContent !== t) e.textContent = t;
@@ -133,6 +133,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   };
   function ve(id) {
     pestana = id;
+    if (TORRE && id !== 'torre') Sala.enfoca(null);
     $('body').scrollTop = 0;
     pinta();
   }
@@ -821,7 +822,7 @@ ${Object.entries(DEPARTAMENTOS)
       ...E.equipo.map((p, i) => ({
         id: p.id,
         punto: `p${i}`,
-        texto: CHICO ? '' : PERSONAS[p.id].nombre,
+        texto: PERSONAS[p.id].nombre,
         persona: p,
         cuentas: lleva(p.id),
         abre: () => (p.rol === 'gestor' ? abreMesa(p.id) : abrePersona(p)),
@@ -876,11 +877,14 @@ ${Object.entries(DEPARTAMENTOS)
         'aria-label',
         `${m.persona ? PERSONAS[m.id].nombre : m.texto}${cs.length ? `: ${cs.map((c) => ficha(c.id).nombre).join(', ')}` : ''}`,
       );
-      const img = (id, clase) => Object.assign(crea('img', clase), { src: cara(id), alt: '' });
+      // Con mucha gente no caben las caras de los clientes: se pone un punto de color por cada uno
+      const marca = (c) =>
+        CHICO
+          ? crea('i', `punto ${estado(c)}`)
+          : Object.assign(crea('img', estado(c)), { src: cara(c.id), alt: '' });
       const piezas = [];
-      if (CHICO && m.persona) piezas.push(img(m.id, `quien ${m.persona.animo < 25 ? 'mal' : ''}`));
-      if (m.texto) piezas.push(crea('span', '', m.texto));
-      piezas.push(...cs.map((c) => img(c.id, estado(c))));
+      if (m.texto) piezas.push(crea('span', m.persona && m.persona.animo < 25 ? 'neg' : '', m.texto));
+      piezas.push(...cs.map(marca));
       if (m.carga != null) {
         const c = crea('span', 'carga');
         const i = crea('i', m.carga > 1 ? 'mal' : '');
@@ -892,14 +896,31 @@ ${Object.entries(DEPARTAMENTOS)
       r.boton.replaceChildren(...piezas);
     }
   }
+  // Coloca cada rótulo sobre su mesa. Si dos se pisan, el de detrás sube
   Sala.alPintar = () => {
     const ancho = $('scene').clientWidth;
-    for (const { boton: b, mesa } of rotulos.values()) {
+    const alto = $('scene').clientHeight;
+    const puestos = [];
+    const lista = [...rotulos.values()].sort(
+      (a, b) => (Sala.puntos[b.mesa.punto]?.[1] || 0) - (Sala.puntos[a.mesa.punto]?.[1] || 0),
+    );
+    for (const { boton: b, mesa } of lista) {
       const p = Sala.puntos[mesa.punto];
       b.hidden = !p;
       if (!p) continue;
       const w = b.offsetWidth;
-      b.style.transform = `translate(${Math.max(4, Math.min(ancho - w - 4, p[0] - w / 2))}px,${p[1] - b.offsetHeight}px)`;
+      const h = b.offsetHeight;
+      const x = Math.max(4, Math.min(ancho - w - 4, p[0] - w / 2));
+      let y = p[1] - h;
+      for (const q of puestos)
+        if (x < q.x + q.w + 3 && q.x < x + w + 3 && y < q.y + h + 2 && q.y < y + h + 2) y = q.y - h - 3;
+      // En la torre, la cabecera y los objetivos tapan parte del edificio: ahí no se pone rótulo
+      if (TORRE && ((y < 88 && x < 150) || (y < 112 && x + w > ancho - 200) || y < 4 || y + h > alto - 46)) {
+        b.hidden = true;
+        continue;
+      }
+      puestos.push({ x, y, w });
+      b.style.transform = `translate(${x}px,${y}px)`;
     }
   };
   Sala.alTocar = (que, x, y) => {
@@ -1033,6 +1054,31 @@ ${Object.entries(DEPARTAMENTOS)
       ? 'Toca una planta para repartir su presupuesto.'
       : 'Toca los rótulos sobre las mesas para repartir el trabajo.';
   }
+  // Con dos objetivos se ven los dos; con más, un resumen que se abre al tocarlo
+  function pintaMetas() {
+    const todas = C.objetivos(E);
+    const hechas = todas.filter((m) => m[1] >= m[2]).length;
+    const media = todas.reduce((t, m) => t + Math.max(0, Math.min(1, m[1] / m[2])), 0) / todas.length;
+    const filas =
+      todas.length > 2
+        ? [['Objetivos de la fase (toca para verlos)', `${hechas} de ${todas.length}`, media]]
+        : todas.map((m) => [m[0], `${valorMeta(m)} de ${topeMeta(m)}`, m[1] / m[2]]);
+    if ($('metas').childElementCount !== filas.length) {
+      $('metas').innerHTML = filas
+        .map(
+          (_, i) =>
+            `<span class="meta"><span><span id="mn${i}"></span><span id="mt${i}"></span></span><span class="bar" style="display:block"><i id="mb${i}"></i></span></span>`,
+        )
+        .join('');
+    }
+    filas.forEach(([nombre, valor, avance], i) => {
+      pon(`mn${i}`, nombre);
+      pon(`mt${i}`, valor);
+      $(`mb${i}`).style.width = `${Math.max(0, Math.min(100, avance * 100))}%`;
+      $(`mb${i}`).className = avance >= 1 ? 'bien' : '';
+    });
+    $('toast').style.bottom = `${24 + filas.length * 33}px`;
+  }
   function pinta() {
     const f = JSON.stringify([
       E.cuentas.map((c) => [c.id, c.gestor]),
@@ -1052,20 +1098,7 @@ ${Object.entries(DEPARTAMENTOS)
     signo('vs', d < 3 ? -1 : 1);
     pon('clock', `Día ${E.dia}, ${hora()}`);
     pon('mk', E.apagon > E.minuto ? 'Sin luz' : C.bolsaAbierta(E) ? 'Bolsa abierta' : 'Bolsa cerrada');
-    const metas = C.objetivos(E);
-    if ($('metas').childElementCount !== metas.length)
-      $('metas').innerHTML = metas
-        .map(
-          (m, i) =>
-            `<span class="meta"><span><span>${m[0]}</span><span id="mt${i}"></span></span><span class="bar" style="display:block"><i id="mb${i}"></i></span></span>`,
-        )
-        .join('');
-    metas.forEach((m, i) => {
-      pon(`mt${i}`, `${valorMeta(m)} de ${topeMeta(m)}`);
-      $(`mb${i}`).style.width = `${Math.max(0, Math.min(100, (m[1] / m[2]) * 100))}%`;
-      $(`mb${i}`).className = m[1] >= m[2] ? 'bien' : '';
-    });
-    $('toast').style.bottom = `${24 + metas.length * 33}px`;
+    pintaMetas();
     [0, 1, 3].forEach((v) => $(`s${v}`).setAttribute('aria-pressed', vel === v));
     for (const [id] of PESTANAS) {
       $(`p-${id}`).hidden = id !== pestana;
@@ -1089,9 +1122,9 @@ ${Object.entries(DEPARTAMENTOS)
       diario: pintaDiario,
     })[pestana]();
     pintaRotulos();
-    pon('xp', corto(E.experiencia));
-    pon('xr', `+${num(C.ritmo(E), 1)} / s`);
-    pon('sx', `+${num(C.porTrabajo(E), 1)} de experiencia`);
+    pon('xp', corto(TORRE ? E.investigacion : E.experiencia));
+    pon('xr', TORRE ? 'Se gasta en Tecnología' : `+${num(C.ritmo(E), 1)} / s`);
+    pon('sx', `+${num(C.porTrabajo(E), 1)} de ${TORRE ? 'investigación' : 'experiencia'}`);
     const puede = C.minuto(E) >= Motor.CIERRE_BOLSA;
     $('cerrar').disabled = !puede;
     pon('cerrar', puede ? 'Cerrar el día' : 'Cerrar el día (desde las 17:30)');

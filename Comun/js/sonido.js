@@ -7,8 +7,7 @@ const creaSonido = ({ conLluvia = false } = {}) => {
     mus,
     on = true,
     sad = 0,
-    n = 0,
-    tm;
+    n = 0;
   try {
     on = localStorage.getItem('mesa-sonido') !== '0';
   } catch {}
@@ -88,7 +87,7 @@ const creaSonido = ({ conLluvia = false } = {}) => {
             mus,
           );
     }
-    tm = setTimeout(bar, 4000);
+    setTimeout(bar, 4000);
   }
   const noise = (d, v, f) => {
     const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate),

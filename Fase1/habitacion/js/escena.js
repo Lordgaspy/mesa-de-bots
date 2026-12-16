@@ -407,29 +407,29 @@ const Room = (() => {
         -2.78,
       ).rotation.y = i * 0.18 - 0.2;
     cyl(0.06, 0.06, 0.2, '#2c7f7e', 3.62, 1.49, -3.45);
-    const phone = rb(0.2, 0.04, 0.36, 0.015, '#1d1719', 3.62, 1.49, -2.75),
-      phG = pane(
-        0.16,
-        0.3,
-        tex(
-          8,
-          16,
-          (g) => {
-            g.fillStyle = '#7fe8c4';
-            g.fillRect(0, 0, 8, 16);
-            g.fillStyle = '#12372c';
-            g.fillRect(1, 3, 6, 2);
-            g.fillRect(1, 7, 4, 2);
-          },
-          1,
-        ),
-        3.62,
-        1.535,
-        -2.75,
-        0,
-        sc,
-        2,
-      );
+    rb(0.2, 0.04, 0.36, 0.015, '#1d1719', 3.62, 1.49, -2.75);
+    const phG = pane(
+      0.16,
+      0.3,
+      tex(
+        8,
+        16,
+        (g) => {
+          g.fillStyle = '#7fe8c4';
+          g.fillRect(0, 0, 8, 16);
+          g.fillStyle = '#12372c';
+          g.fillRect(1, 3, 6, 2);
+          g.fillRect(1, 7, 4, 2);
+        },
+        1,
+      ),
+      3.62,
+      1.535,
+      -2.75,
+      0,
+      sc,
+      2,
+    );
     phG.rotation.x = -Math.PI / 2;
     phG.visible = false;
     const chart = tex(256, 160, () => {}),

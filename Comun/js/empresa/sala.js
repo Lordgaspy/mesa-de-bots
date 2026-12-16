@@ -24,7 +24,7 @@ function creaSala(decora) {
 
 function montaSala(decora) {
   const esc = Escena.crea(document.getElementById('cv'));
-  const { T, sc, calm, tex, box, rb, cyl, ball, grp, pane, lit, curva } = esc;
+  const { T, sc, calm, tex, box, rb, cyl, ball, grp, pane, curva } = esc;
   const C = Motor.consulta;
   const SUBE = '#6fe0b0';
   const BAJA = '#ff8d78';
