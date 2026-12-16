@@ -1,0 +1,839 @@
+// JUEGO: une motor, escena y sonido con los botones, los menús y la partida guardada.
+
+{
+  const $ = (i) => document.getElementById(i),
+    KEY = 'mesa-habitacion-v1',
+    set = (i, t) => {
+      const e = $(i);
+      if (e.textContent !== t) e.textContent = t;
+    },
+    cls = (i, x) => {
+      $(i).className = x < 0 ? 'neg' : 'pos';
+    };
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let fuera = 0,
+    S,
+    sel = 0,
+    amt = 100,
+    tab = 0,
+    sp = 1,
+    last = Date.now(),
+    acc = 0,
+    busy = false,
+    saved = 0,
+    xpAcc = 0;
+  const say = (k, t) => {
+    S.log.unshift(`Día ${1 + Math.floor(S.t / 1440)}, ${hm()}: ${t}`);
+    S.log.length = Math.min(30, S.log.length);
+    drawLog();
+    if (k === 'win') Room.mood('win');
+    if (k === 'blk') Room.mood('sad');
+    if (k === 'tip' || k === 'news') {
+      Room.ring();
+      toast(t, k === 'tip' ? 4 : 0);
+    }
+    Snd.play(k);
+  };
+  let tt;
+  let ttab = 4;
+  const toast = (t, b) => {
+    ttab = b;
+    set('toast', t);
+    $('toast').hidden = false;
+    clearTimeout(tt);
+    tt = setTimeout(() => ($('toast').hidden = true), 9000);
+  };
+  $('toast').onclick = () => {
+    $('toast').hidden = true;
+    tab = ttab;
+    if (!ttab && S.news) sel = S.news.i;
+    $('body').scrollTop = 0;
+    draw();
+  };
+  const hm = () => {
+    const m = mod(S);
+    return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  };
+  function drawLog() {
+    $('log').replaceChildren(
+      ...(S.log.length ? S.log : ['Aquí se apunta todo lo que pasa.']).map((t) => {
+        const l = document.createElement('li');
+        l.textContent = t;
+        return l;
+      }),
+    );
+  }
+  // Interfaz fija: se crea una vez
+  [100, 250, 500, 0].forEach((v) => {
+    const b = document.createElement('button');
+    b.textContent = v ? v + ' €' : 'Todo';
+    b.onclick = () => {
+      amt = v;
+      draw();
+    };
+    b.dataset.v = v;
+    $('seg').append(b);
+  });
+  $('assets').innerHTML = A.map(
+    (x, i) =>
+      `<div class="card asset" id="as${i}"><div class="row"><div><h3><button id="an${i}" aria-label="Ver ${x.n} en el monitor">${x.n}</button></h3><p id="ad${i}">${x.d}</p></div><div class="price"><span id="ap${i}"></span><small id="ac${i}"></small></div></div><p id="ah${i}"></p><div class="act"><button class="gold" id="ab${i}">Comprar</button><button id="av${i}">Vender todo</button></div><div class="act" id="ao${i}"><label>Vender si cae<select id="al${i}"><option value="0">Nunca</option><option value="2">2 %</option><option value="4">4 %</option><option value="7">7 %</option></select></label><label>Vender si sube<select id="at${i}"><option value="0">Nunca</option><option value="3">3 %</option><option value="6">6 %</option><option value="10">10 %</option></select></label></div></div>`,
+  ).join('');
+  $('ba').innerHTML = A.map((x, i) => `<option value="${i}">${x.n}</option>`).join('');
+  $('ups').innerHTML =
+    '<h2 class="px" style="font-size:22px;margin:4px 0 8px">Con experiencia</h2>' +
+    U.map(
+      (u, i) =>
+        `<div class="card row"><div><h3>${u.n} <span id="un${i}"></span></h3><p>${u.d}</p></div><button class="gold" id="ub${i}" style="flex:none;min-width:92px"></button></div>`,
+    ).join('') +
+    `<div class="card row"><div><h3>Publicar un análisis</h3><p>+4 de reputación</p></div><button class="gold" id="pub" style="flex:none;min-width:92px"></button></div><h2 class="px" style="font-size:22px;margin:14px 0 8px">Con tus euros</h2>` +
+    CASA.map(
+      (c, i) =>
+        `<div class="card row"><div><h3>${c.n}</h3><p>${c.d}</p></div><button class="gold" id="cb${i}" style="flex:none;min-width:92px"></button></div>`,
+    ).join('') +
+    `<div class="card row"><div><h3>Turno en la cafetería</h3><p>Ganas 30 €, pero pasan 3 horas sin que puedas operar. Uno al día, de 9:00 a 20:00.</p></div><button class="gold" id="job" style="flex:none;min-width:92px">Trabajar</button></div><h2 class="px" style="font-size:22px;margin:14px 0 8px">Siguiente nivel</h2><div class="card"><h3>Alquilar el garaje</h3><p>Necesitas 100 de reputación. Cierra el primer nivel.</p><button class="gold" id="win" style="width:100%;margin-top:10px">Dar el salto</button></div>`;
+  $('advs').innerHTML = ADV.map(
+    (v, k) =>
+      `<div class="card"><div class="row"><img class="av" alt="" src="${Pix.avatar(v.k)}"><div style="flex:1"><h3>${v.n}</h3><p>${v.d}</p><p id="vh${k}" style="color:var(--ink);font-weight:700"></p></div><button class="gold" id="vb${k}" style="flex:none"></button></div><div id="vt${k}" style="margin-top:10px"><p id="vx${k}" style="color:var(--sun);font-weight:700"></p><button class="gold" id="vc${k}" style="width:100%;margin-top:8px"></button></div></div>`,
+  ).join('');
+  const n0 = (x) =>
+    x < 1e4
+      ? nf(Math.floor(x), 0)
+      : new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 }).format(x);
+  function tip() {
+    const pos = S.a.some((a) => a.u);
+    if (S.won) return 'Primer nivel superado. Puedes seguir jugando.';
+    if (S.rep >= WIN) return 'Ya tienes reputación de sobra: alquila el garaje en Mejoras.';
+    if (S.due?.w) return 'Vende algo para devolverle el dinero a tu primo.';
+    if (tired(S))
+      return (
+        'Estás agotado: rindes la mitad y a las 2:00 caerás dormido.' +
+        (S.casa.cafe ? ' Un café lo arregla.' : ' Con una cafetera aguantarías más.')
+      );
+    if (mod(S) >= 1320)
+      return 'Una ducha te quita 30 minutos, pero mañana empiezas con +40 de experiencia. Si sale una noticia mientras tanto, no te enteras.';
+    if (S.up.pod < 1) return 'Pulsa Estudiar hasta 15 y compra «Cursos y libros» en Mejoras.';
+    if (S.ops && S.bot.own && mod(S) >= 510 && mod(S) < 1320 && !S.adv.some((v) => v.tot || v.on))
+      return '¿No sabes qué comprar? En Asesores hay gente que te avisa. Comprueba quién acierta.';
+    if (S.ops && !S.jobs && S.cash < 150 && mod(S) >= 540 && mod(S) <= 1200)
+      return '¿Vas justo de efectivo? En Mejoras puedes hacer un turno y cobrar 30 €.';
+    if (!pos && !S.bot.on && !S.ops)
+      return 'Compra 100 € de algo. La bolsa abre a las 9:00; Bitcoin no cierra.';
+    if (!S.bot.own) return 'Con 40 de experiencia programas tu primer bot.';
+    if (!S.bot.on) return 'Pon el bot en marcha: elige mercado, estrategia y límite.';
+    if (S.bot.blk) return 'El bot está bloqueado. Recupera el dinero y decide si vuelve a entrar.';
+    if (mod(S) >= 1050 || mod(S) < 540)
+      return 'Bolsa cerrada. ¿Mantienes tus acciones esta noche? Mañana pueden abrir con salto.';
+    return `Próxima revisión en ${Math.ceil((REV - (S.t % REV)) / 2)} s. Ganas reputación si controlas pérdidas y bates a comprar y mantener.`;
+  }
+  function draw() {
+    const n = net(S),
+      h = base(S),
+      M = mod(S);
+    set('net', eur(n));
+    set('vs', (n >= h ? 'Vas ' : 'Vas ') + sg(n - h) + ' frente a mantener');
+    cls('vs', n - h);
+    set('clock', `Día ${1 + Math.floor(S.t / 1440)}, ${hm()}`);
+    set('mk', openA(S, 1) ? 'Bolsa abierta' : 'Bolsa cerrada');
+    set('rept', Math.round(S.rep) + ' de 100');
+    $('repb').style.width = S.rep + '%';
+    [0, 1, 3].forEach((v) => $('s' + v).setAttribute('aria-pressed', sp === v));
+    [0, 1, 2, 3, 4].forEach((i) => {
+      $('p' + i).hidden = i !== tab;
+      $('t' + i).setAttribute('aria-selected', i === tab);
+    });
+    set('tip', tip());
+    set('cash', 'Efectivo ' + eur(S.cash));
+    for (const b of $('seg').children) b.setAttribute('aria-pressed', +b.dataset.v === amt);
+    A.forEach((x, i) => {
+      const a = S.a[i],
+        o = openA(S, i),
+        c = a.px / a.day - 1,
+        v = a.u * a.px;
+      $('as' + i).classList.toggle('on', i === sel);
+      set('ap' + i, eur(a.px));
+      set('ac' + i, pc(c));
+      cls('ac' + i, c);
+      set(
+        'ad' + i,
+        x.d + (S.up.piz ? ['. Probable bajada', '. Probable lateral', '. Probable subida'][a.say + 1] : ''),
+      );
+      set('ah' + i, a.u ? `Tienes ${eur(v)} (${sg(v - a.c)})` : o ? '' : 'Cerrado hasta las 9:00');
+      $('ao' + i).hidden = !a.u;
+      [
+        ['al', 'sl'],
+        ['at', 'tp'],
+      ].forEach(([q, k]) => {
+        if (document.activeElement !== $(q + i)) $(q + i).value = a[k];
+      });
+      $('ab' + i).disabled = !o || S.cash < 1;
+      $('av' + i).disabled = !o || !a.u;
+    });
+    const nw = S.news;
+    set('nwt', nw ? nw.txt : 'Sin noticias recientes');
+    set(
+      'nwd',
+      nw
+        ? `Hace ${S.t - nw.at} min. ${A[nw.i].n} va ${pc(S.a[nw.i].px / nw.p - 1)} desde entonces.${S.casa.tele ? ` Suele hacerla ${nw.dir > 0 ? 'subir' : 'bajar'}, pero no siempre.` : ' Piensa a quién afecta y cómo.'}`
+        : 'Cuando pase algo, saldrá aquí.',
+    );
+    CASA.forEach((c, i) => {
+      const t = S.casa[c.k];
+      set('cb' + i, t ? 'Comprado' : c.c + ' €');
+      $('cb' + i).disabled = !!t || S.cash < c.c;
+    });
+    $('job').disabled = S.job === Math.floor(S.t / 1440) + 1 || M < 540 || M > 1200;
+    const b = S.bot;
+    $('b-no').hidden = !!b.own;
+    $('b-si').hidden = !b.own;
+    set('bbuy', 'Programarlo por ' + BOTC);
+    $('bbuy').disabled = S.xp < BOTC;
+    set(
+      'bst',
+      b.blk
+        ? 'Bloqueado'
+        : !b.on
+          ? 'Apagado'
+          : !openA(S, b.a)
+            ? 'Mercado cerrado'
+            : b.u
+              ? 'Dentro'
+              : 'Buscando',
+    );
+    set(
+      'bpl',
+      b.on
+        ? `${eur(botV(S))} asignados, ${sg(botV(S) - b.st)}. ${b.ops} operaciones.`
+        : 'Elige cómo quieres que opere.',
+    );
+    set('bgo', b.on ? 'Parar y recuperar el dinero' : 'Poner en marcha');
+    $('bgo').disabled = b.on ? b.u && !openA(S, b.a) : S.cash < 50;
+    ['ba', 'bs', 'bc', 'bl'].forEach((k, i) => {
+      $(k).disabled = !!b.on;
+      if (document.activeElement !== $(k)) $(k).value = [b.a, b.s, b.cap, b.lim][i];
+    });
+    U.forEach((u, i) => {
+      const k = S.up[u.k],
+        f = k >= u.m;
+      set('un' + i, k && u.m > 1 ? `(${k})` : '');
+      set('ub' + i, f ? 'Listo' : n0(cost(S, u)));
+      $('ub' + i).disabled = f || S.xp < cost(S, u);
+    });
+    set('pub', n0(pubC(S)));
+    $('pub').disabled = S.xp < pubC(S);
+    set('win', S.won ? 'Ver tu boletín' : 'Dar el salto');
+    $('win').disabled = S.rep < WIN && !S.won;
+    ADV.forEach((v, k) => {
+      const a = S.adv[k],
+        on = a.on > S.t,
+        p = a.tip;
+      set('vh' + k, a.tot ? `Ha acertado ${a.ok} de ${a.tot}` : 'Sin historial todavía');
+      set('vb' + k, on ? `${Math.ceil((a.on - S.t) / 60)} h más` : `Contratar ${v.c} €`);
+      $('vb' + k).disabled = on || S.cash < v.c;
+      $('vt' + k).hidden = !p;
+      if (p) {
+        const u = S.a[p.i].u,
+          m = S.a[p.i].px / p.p - 1;
+        set(
+          'vx' + k,
+          `${p.dir > 0 ? 'Compra' : 'Vende'} ${A[p.i].n}. Quedan ${Math.max(0, Math.ceil((p.t - S.t) / 2))} s y va ${pc(m)}.`,
+        );
+        set(
+          'vc' + k,
+          p.dir > 0
+            ? `Comprar ${amt ? amt + ' €' : 'con todo'} de ${A[p.i].n}`
+            : u
+              ? `Vender tu ${A[p.i].n}`
+              : `No tienes ${A[p.i].n}`,
+        );
+        $('vc' + k).disabled = !openA(S, p.i) || (p.dir > 0 ? S.cash < 1 : !u);
+      }
+    });
+    set('xp', n0(S.xp));
+    set('xr', '+' + nf(rate(S), 1) + ' / s');
+    set('sx', '+' + nf(click(S), click(S) % 1 ? 1 : 0) + ' de experiencia');
+    $('nite').hidden = !(M >= 1320 || M < 480);
+    $('duc').disabled = S.dn === night(S);
+    $('caf').hidden = !S.casa.cafe;
+    $('caf').disabled = S.cn === night(S);
+    const d = n / S.r0 - 1;
+    set('tag', `Tú ${pc(d)}`);
+    $('tag').style.borderColor = d < 0 ? '#ff8d78' : '#6fe0b0';
+    Room.draw(S, sel);
+  }
+  Room.onframe = () => {
+    const t = $('tag');
+    t.style.transform = `translate(${Room.at[0] - t.offsetWidth / 2}px,${Room.at[1] - t.offsetHeight}px)`;
+  };
+  function ask(q, x, ops) {
+    busy = true;
+    set('dt1', q);
+    set('dt2', x);
+    $('dop').replaceChildren(
+      ...ops.map(([a, b, f]) => {
+        const e = document.createElement('button');
+        e.className = 'gold';
+        e.textContent = a;
+        if (b) {
+          const s = document.createElement('small');
+          s.textContent = b;
+          e.append(s);
+        }
+        e.onclick = () => {
+          $('dlg').close();
+          busy = false;
+          last = Date.now();
+          f?.();
+          draw();
+          save();
+        };
+        return e;
+      }),
+    );
+    $('dlg').showModal();
+  }
+  $('dlg').oncancel = (e) => e.preventDefault();
+  const mins = (s) => Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s',
+    met = () =>
+      `Tiempo: ${mins(S.secs)}. Estudios: ${S.clk}. Operaciones: ${S.ops}. Decisiones: ${S.dec}. Patrimonio: ${eur(net(S))}. Comprar y mantener: ${eur(base(S))}. Reputación: ${Math.round(S.rep)}.`;
+  function pop(t) {
+    if (calm) return;
+    const e = document.createElement('span');
+    e.className = 'pop px';
+    e.textContent = t;
+    e.style.left = Room.at[0] - 30 + Math.random() * 60 + 'px';
+    e.style.top = Room.at[1] - 20 + 'px';
+    $('scene').append(e);
+    setTimeout(() => e.remove(), 900);
+  }
+  [0, 1, 2, 3, 4].forEach(
+    (i) =>
+      ($('t' + i).onclick = () => {
+        tab = i;
+        $('body').scrollTop = 0;
+        draw();
+      }),
+  );
+  [0, 1, 3].forEach(
+    (v) =>
+      ($('s' + v).onclick = () => {
+        sp = v;
+        draw();
+      }),
+  );
+  $('study').onclick = () => {
+    const v = click(S);
+    S.xp += v;
+    S.clk++;
+    Room.boost();
+    Snd.play('key');
+    pop('+' + nf(v, v % 1 ? 1 : 0));
+    draw();
+  };
+  $('study').onkeydown = (e) => {
+    if (e.repeat) e.preventDefault();
+  };
+  A.forEach((x, i) => {
+    $('an' + i).onclick = () => {
+      sel = i;
+      draw();
+    };
+    $('ab' + i).onclick = () => {
+      const e = buy(S, i, amt || S.cash);
+      if (e) say('op', `Compras ${eur(e)} de ${x.n}.`);
+      sel = i;
+      draw();
+    };
+    $('av' + i).onclick = () => {
+      const r = sell(S, i);
+      if (r === null) return;
+      say(r > 0 ? 'win' : 'op', `Vendes ${x.n} con ${sg(r)}.`);
+      pop(sg(r));
+      sel = i;
+      draw();
+    };
+  });
+  ADV.forEach((v, k) => {
+    $('vb' + k).onclick = () => {
+      if (hire(S, k)) {
+        S.dec++;
+        say('op', `Contratas a ${v.n} durante un día.`);
+        draw();
+      }
+    };
+    $('vc' + k).onclick = () => {
+      const p = S.adv[k].tip;
+      if (p) $((p.dir > 0 ? 'ab' : 'av') + p.i).click();
+    };
+  });
+  $('repbtn').onclick = () => {
+    const n = net(S),
+      r = n / S.r0 - 1,
+      h = hold(S) / S.h0 - 1,
+      dd = 1 - S.low / S.r0;
+    ask(
+      'Tu reputación: ' + Math.round(S.rep) + ' de 100',
+      `Cada 4 horas de juego hay una revisión. La próxima, en ${Math.ceil((REV - (S.t % REV)) / 2)} s.\n\n+12 si bates a comprar y mantener\n+3 si caes menos de un 3 %\n−6 si caes más de un 8 %\n\nAhora mismo: tú ${pc(r)}, mantener ${pc(h)}, caída máxima ${nf(Math.max(0, dd) * 100, 1)} %. ${!S.act ? 'Aún no cuenta, porque no has operado.' : r > h ? 'Vas ganando.' : 'Vas por detrás.'}\n\nTambién suma publicar un análisis (+4), en Mejoras, y algunas decisiones.${S.why.length ? '\n\nÚltimos cambios:\n' + S.why.map(([x, w]) => (x < 0 ? '−' : '+') + Math.abs(x) + '  ' + w).join('\n') : ''}`,
+      [['Entendido', '', null]],
+    );
+  };
+  $('bbuy').onclick = () => {
+    if (S.xp < BOTC) return;
+    S.xp -= BOTC;
+    S.bot.own = 1;
+    say('win', 'Tu primer bot ya está en la mesa.');
+    draw();
+  };
+  [
+    ['ba', 'a'],
+    ['bs', 's'],
+    ['bc', 'cap'],
+    ['bl', 'lim'],
+  ].forEach(
+    ([k, p]) =>
+      ($(k).onchange = (e) => {
+        S.bot[p] = +e.target.value;
+        S.dec++;
+        e.target.blur();
+        draw();
+      }),
+  );
+  $('bgo').onclick = () => {
+    const b = S.bot;
+    if (b.on) {
+      const r = botV(S) - b.st;
+      if (botOff(S)) say('op', `Paras el bot: ${sg(r)} en esta tanda.`);
+    } else if (botOn(S)) {
+      sel = b.a;
+      say('op', `El bot empieza con ${eur(b.st)} en ${A[b.a].n}.`);
+    }
+    S.dec++;
+    draw();
+  };
+  U.forEach(
+    (u, i) =>
+      ($('ub' + i).onclick = () => {
+        const c = cost(S, u);
+        if (S.xp < c || S.up[u.k] >= u.m) return;
+        S.xp -= c;
+        S.up[u.k]++;
+        draw();
+      }),
+  );
+  $('pub').onclick = () => {
+    const c = pubC(S);
+    if (S.xp < c) return;
+    S.xp -= c;
+    S.pub++;
+    addRep(S, 4, 'Publicar un análisis');
+    say('rev', 'Publicas un análisis (+4).');
+    draw();
+  };
+  // Cambia de fase. La portada (index.html de la raíz) muestra cada fase en un marco
+  function irA(ruta) {
+    save();
+    try {
+      if (parent !== window && parent.cambiarFase) return parent.cambiarFase(ruta);
+    } catch {}
+    location.href = '../../' + ruta;
+  }
+  const GARAJE = 'Fase2/garaje/index.html';
+  const finale = () => {
+    const R = report(S),
+      pal = ['', 'Leo', 'Sara'][S.pal] || '',
+      bi = S.adv.map((v, k) => [v.tot ? v.ok / v.tot : -1, k]).sort((x, y) => y[0] - x[0])[0],
+      txt =
+        `Mesa de bots, nivel 1: ${R.t} (${nf(R.m, 1)}). ` +
+        R.g.map((x) => `${x[0]} ${nf(x[1], 1)}`).join(', ') +
+        `. ${mins(S.secs)} de juego.`;
+    S.notaFinal = R.m;
+    ask(R.t + ': ' + nf(R.m, 1), '', [
+      ['Ir al garaje', 'Empieza el segundo nivel', () => irA(GARAJE)],
+      [
+        'Copiar mi boletín',
+        '',
+        () => {
+          navigator.clipboard?.writeText(txt).then(
+            () => toast('Boletín copiado.', 3),
+            () => toast('No se pudo copiar.', 3),
+          );
+          Room.end(0);
+          Snd.mood(0);
+        },
+      ],
+      [
+        'Seguir jugando aquí',
+        '',
+        () => {
+          Room.end(0);
+          Snd.mood(0);
+        },
+      ],
+    ]);
+    const box = document.createElement('div');
+    R.g.forEach(([n, v, a, b]) => {
+      const d = document.createElement('div');
+      d.style.margin = '0 0 10px';
+      const t = document.createElement('div');
+      t.className = 'row';
+      const l = document.createElement('b'),
+        q = document.createElement('b');
+      l.textContent = n;
+      q.textContent = nf(v, 1);
+      t.append(l, q);
+      const w = document.createElement('div');
+      w.className = 'bar';
+      const i = document.createElement('i');
+      i.style.width = v * 10 + '%';
+      w.append(i);
+      const p = document.createElement('p');
+      p.className = 's';
+      p.textContent = v >= 6 ? a : b;
+      d.append(t, w, p);
+      box.append(d);
+    });
+    const p = document.createElement('p');
+    p.textContent = [
+      `Acabas con ${eur(net(S))}. Comprar y mantener te habría dejado ${eur(base(S))}.`,
+      bi[0] >= 0
+        ? `Tu asesor más fiable fue ${ADV[bi[1]].n}: acertó ${S.adv[bi[1]].ok} de ${S.adv[bi[1]].tot}.`
+        : 'No pediste consejo a nadie.',
+      pal
+        ? `${pal} ya está cargando cajas. Nos vemos en el garaje.`
+        : 'Te vas por tu cuenta. El garaje te espera.',
+    ].join(' ');
+    box.append(p);
+    $('dt2').replaceChildren(box);
+  };
+  $('win').onclick = () => {
+    if (S.won) return finale();
+    if (S.rep < WIN) return;
+    S.won = 1;
+    busy = true;
+    Room.mood('win', 3);
+    Room.end(1);
+    Snd.play('win');
+    Snd.mood(1);
+    save();
+    setTimeout(finale, calm ? 100 : 3800);
+  };
+  CASA.forEach(
+    (c, i) =>
+      ($('cb' + i).onclick = () => {
+        if (shop(S, i)) {
+          S.dec++;
+          say('win', `Estrenas: ${c.n.toLowerCase()}.`);
+          draw();
+        }
+      }),
+  );
+  $('job').onclick = () => {
+    busy = true;
+    set('veil', 'Sirviendo cafés…');
+    $('veil').classList.add('on');
+    setTimeout(
+      () => {
+        const n = net(S),
+          ok = work(S, say);
+        $('veil').classList.remove('on');
+        busy = false;
+        last = Date.now();
+        if (ok) {
+          S.dec++;
+          ask(
+            'Fin del turno',
+            `Cobras ${eur(JOB)}. Mientras trabajabas, tus inversiones cambiaron ${sg(net(S) - n - JOB)}.`,
+            [['Volver a casa', '', null]],
+          );
+        }
+        draw();
+      },
+      calm ? 50 : 900,
+    );
+  };
+  A.forEach((x, i) => {
+    $('al' + i).onchange = (e) => {
+      S.a[i].sl = +e.target.value;
+      S.dec++;
+      e.target.blur();
+      draw();
+    };
+    $('at' + i).onchange = (e) => {
+      S.a[i].tp = +e.target.value;
+      S.dec++;
+      e.target.blur();
+      draw();
+    };
+  });
+  Room.oncat = (x, y) => {
+    Snd.play('cat');
+    if (calm) return;
+    const e = document.createElement('span');
+    e.className = 'pop px';
+    e.textContent = 'Prrr';
+    e.style.left = x - 20 + 'px';
+    e.style.top = y - 30 + 'px';
+    $('scene').append(e);
+    setTimeout(() => e.remove(), 900);
+  };
+  $('duc').onclick = () => {
+    busy = true;
+    set('veil', 'En la ducha…');
+    $('veil').classList.add('on');
+    Snd.play('agua');
+    setTimeout(
+      () => {
+        shower(S, say);
+        S.dec++;
+        $('veil').classList.remove('on');
+        busy = false;
+        last = Date.now();
+        say('op', 'Una ducha caliente. Mañana empezarás con más energía.');
+        draw();
+      },
+      calm ? 50 : 1300,
+    );
+  };
+  $('caf').onclick = () => {
+    if (coffee(S)) {
+      S.dec++;
+      say('op', 'Café cargado: aguantas despierto hasta las 5:00.');
+      draw();
+    }
+  };
+  $('snd').onclick = () => {
+    Snd.toggle();
+    $('snd').setAttribute('aria-pressed', Snd.on());
+  };
+  $('snd').setAttribute('aria-pressed', Snd.on());
+  $('sleep').onclick = () => {
+    const b = S.bot,
+      off = !b.on || b.blk;
+    if (!b.own || (!off && (b.a === 0 || b.u))) return bed();
+    ask(
+      off ? 'Tu bot está apagado' : 'Tu bot está en una bolsa cerrada',
+      'De noche solo se mueve Bitcoin. Si lo pones ahí, operará mientras duermes. También puede perder.',
+      [
+        [
+          'Ponerlo en Bitcoin y dormir',
+          `Con ${b.cap} € y límite del ${b.lim} %`,
+          () => {
+            if (b.on && !botOff(S)) return bed();
+            b.a = 0;
+            if (botOn(S)) {
+              S.dec++;
+              say('op', `El bot pasa la noche en Bitcoin con ${eur(b.st)}.`);
+            } else say('op', 'No queda efectivo para el bot.');
+            bed();
+          },
+        ],
+        ['Dormir sin cambiarlo', '', bed],
+        ['Todavía no', '', null],
+      ],
+    );
+  };
+  const bed = () => {
+    busy = true;
+    set('veil', 'Durmiendo…');
+    $('veil').classList.add('on');
+    setTimeout(
+      () => {
+        const n = net(S);
+        do step(S, say, 1);
+        while (mod(S) !== 510);
+        $('veil').classList.remove('on');
+        busy = false;
+        last = Date.now();
+        const x = wake(S);
+        review(S, say);
+        ask(
+          'Buenos días',
+          `${x ? `Has descansado: +${x} de experiencia. ` : ''}Mientras dormías tu patrimonio cambió ${sg(net(S) - n)}. La bolsa abre en 30 minutos de juego.`,
+          [['Levantarse', '', null]],
+        );
+      },
+      calm ? 50 : 900,
+    );
+  };
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(met());
+      set('copy', 'Copiado');
+    } catch {
+      set('copy', 'No se pudo copiar');
+    }
+    setTimeout(() => set('copy', 'Copiar datos de prueba'), 1500);
+  };
+  const nueva = () => {
+    S = fresh();
+    sel = 0;
+    tab = 0;
+    sp = 1;
+    acc = 0;
+    Room.end(0);
+    Snd.mood(0);
+    drawLog();
+    draw();
+    save();
+    cerrarMenu();
+    intro();
+  };
+  const cerrarMenu = () => {
+    $('menu').hidden = true;
+    $('app').classList.remove('enmenu');
+    busy = false;
+    last = Date.now();
+  };
+  function menu() {
+    const hay = !!S.intro;
+    busy = true;
+    save();
+    $('app').classList.add('enmenu');
+    $('menu').hidden = false;
+    $('mgo').hidden = !hay;
+    $('mgar').hidden = !S.won;
+    $('mnew').className = hay ? '' : 'gold';
+    set('mnew', hay ? 'Empezar partida nueva' : 'Empezar partida');
+    set(
+      'msub',
+      `Día ${1 + Math.floor(S.t / 1440)}, ${hm()}. ${eur(net(S))}. Reputación ${Math.round(S.rep)} de 100`,
+    );
+    (hay ? $('mgo') : $('mnew')).focus({ preventScroll: true });
+  }
+  $('mgo').onclick = () => {
+    cerrarMenu();
+    volver();
+    draw();
+  };
+  $('mnew').onclick = () => {
+    if (!S.intro) return nueva();
+    ask('¿Empezar de nuevo?', 'Se borrará tu partida actual y no se puede recuperar.', [
+      ['Borrar y empezar', '', nueva],
+      ['Cancelar', '', menu],
+    ]);
+  };
+  $('mgar').onclick = () => irA(GARAJE);
+  $('reset').onclick = menu;
+  const IN = [
+    'Tienes 18 años, un ordenador viejo y muchas ganas.',
+    'Tus padres te regalan 1.000 €. «No los pierdas», te dicen.',
+    'Nadie se hace rico en una semana. Pero si lo haces bien, la gente empezará a confiar en ti.',
+    'Estudia, opera con cabeza y gana 100 de reputación para salir de esta habitación.',
+  ];
+  function intro() {
+    let i = 0,
+      tm;
+    busy = true;
+    Room.focus(1);
+    $('intro').hidden = false;
+    const end = () => {
+        clearTimeout(tm);
+        S.intro = 1;
+        $('intro').hidden = true;
+        Room.focus(0);
+        busy = false;
+        last = Date.now();
+        draw();
+        save();
+      },
+      go = () => {
+        clearTimeout(tm);
+        if (i >= IN.length) return end();
+        set('it', IN[i]);
+        set('inext', i === IN.length - 1 ? 'Empezar' : 'Seguir');
+        if (i === 2) Room.focus(0);
+        i++;
+        if (i < IN.length) tm = setTimeout(go, 6000);
+      };
+    $('inext').onclick = go;
+    $('iskip').onclick = end;
+    go();
+  }
+  function save() {
+    S.at = Date.now();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(S));
+    } catch {}
+  }
+  const choose = (d) => {
+    Room.mood('think', 600);
+    ask(
+      d.q,
+      d.x,
+      d.o.map(([a, b, f]) => [
+        a,
+        b,
+        () => {
+          S.dec++;
+          f(S);
+          Room.mood('', 0);
+          say('op', d.q + ' ' + a + '.');
+        },
+      ]),
+    );
+  };
+  function loop() {
+    const now = Date.now(),
+      dt = Math.min(1.5, (now - last) / 1000);
+    last = now;
+    if (busy || document.hidden) return;
+    S.secs += dt;
+    S.xp += rate(S) * dt;
+    acc += dt * sp * 2;
+    while (acc >= 1 && !busy) {
+      acc--;
+      step(S, say);
+      if (late(S)) {
+        say('op', 'Te quedas dormido en la silla.');
+        bed();
+        break;
+      }
+      const d = D[S.seen];
+      if (d && S.t >= d.t) {
+        S.seen++;
+        choose(d);
+      } else if (S.pal === null && S.rep >= 45 && S.bot.own) choose(PAL);
+    }
+    if (now - saved > 5000) {
+      saved = now;
+      save();
+    }
+    draw();
+  }
+  function start(d) {
+    let s = d?.v === 1 ? d : null;
+    if (!s)
+      try {
+        s = JSON.parse(localStorage.getItem(KEY));
+      } catch {}
+    S = s?.v === 1 ? { ...fresh(), ...s } : fresh();
+    S.up = { ...fresh().up, ...S.up };
+    S.casa = { ...fresh().casa, ...S.casa };
+    S.log = S.log.map((t) => t.replace(/Norvia/g, 'Pixunte').replace(/Solaria/g, 'Kilovento'));
+    if (s && s.nn == null) S.nn = S.t + 20;
+    fuera = S.at ? Math.min(28800, (Date.now() - S.at) / 1000) : 0;
+    drawLog();
+    draw();
+    if (d?.v === 1 && S.intro) last = Date.now();
+    else menu();
+    setInterval(loop, 250);
+  }
+  // Al seguir una partida, los cursos han rendido algo en tu ausencia
+  function volver() {
+    const x = rate(S) * fuera * 0.05;
+    if (fuera > 120 && x >= 1) {
+      S.xp += x;
+      ask(
+        'Has vuelto',
+        `Tus cursos te dieron ${n0(x)} de experiencia. El mercado se detuvo mientras no estabas.`,
+        [['Seguir', '', null]],
+      );
+    }
+    fuera = 0;
+  }
+  addEventListener('pagehide', () => S && save());
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => S);
+  if (hot?.ready) hot.ready(start);
+  else start(hot?.data);
+  document.fonts?.ready.then(() => S && draw());
+}

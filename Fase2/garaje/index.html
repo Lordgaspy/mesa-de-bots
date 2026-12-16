@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mesa de bots: el garaje</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%2315100f%27/%3E%3Cpath d=%27M2 12l4-5 3 3 5-7%27 stroke=%27%23ffcb66%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/estilos.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="scene" aria-label="Tu garaje">
+        <canvas
+          id="cv"
+          role="img"
+          aria-label="Garaje isométrico con dos mesas de trabajo, un coche tapado y una persiana metálica"
+        ></canvas>
+        <p id="no3d" hidden>Este navegador no puede mostrar la escena 3D. Puedes jugar igual con el panel.</p>
+        <button id="tag2" class="tag" hidden></button><button id="tag3" class="tag" hidden></button
+        ><button id="tag" class="tag"></button>
+        <div class="hud">
+          <div><span>Caja de la empresa</span><b class="px" id="net"></b><span id="vs"></span></div>
+          <div class="r">
+            <b class="px" id="clock"></b><span id="mk"></span>
+            <div class="sp" role="group" aria-label="Velocidad y sonido">
+              <button id="snd" aria-label="Sonido">♪</button><button id="s0" aria-label="Pausa">II</button
+              ><button id="s1">x1</button><button id="s3">x3</button>
+            </div>
+          </div>
+        </div>
+        <button id="toast" hidden></button>
+        <button class="foot" id="meta">
+          <span><span>Clientes contentos</span><span id="mc"></span></span
+          ><span class="bar" style="display: block"><i id="mcb"></i></span
+          ><span style="margin-top: 5px"><span>Caja para dar el salto</span><span id="me"></span></span
+          ><span class="bar" style="display: block"><i id="meb"></i></span>
+        </button>
+        <div id="veil" class="px"></div>
+        <div id="menu" hidden>
+          <h1 class="px">El garaje</h1>
+          <p id="mtx"></p>
+          <button class="gold" id="mgo">Seguir partida<small id="msub"></small></button
+          ><button id="mnew"></button><button id="mhab">Volver a la habitación</button>
+        </div>
+        <div id="intro" hidden>
+          <p class="px" id="it"></p>
+          <button class="gold" id="inext">Seguir</button> <button id="iskip">Saltar</button>
+        </div>
+      </section>
+      <section id="panel" aria-label="Panel de juego">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="t0">Clientes</button><button role="tab" id="t1">Mercado</button
+          ><button role="tab" id="t2">Equipo</button><button role="tab" id="t3">Garaje</button
+          ><button role="tab" id="t4">Diario</button>
+        </div>
+        <div id="body">
+          <p id="tip"></p>
+          <div id="p0"><div id="clientes"></div></div>
+          <div id="p1">
+            <div class="card" id="nw">
+              <h3 id="nwt"></h3>
+              <p id="nwd"></p>
+            </div>
+            <div id="sincuenta" class="card">
+              <p>
+                Aquí operas tú por los clientes que llevas en persona. Asígnate alguno en la pestaña Clientes.
+              </p>
+            </div>
+            <div id="opera">
+              <label>Operas con el dinero de<select id="cuenta"></select></label>
+              <div class="row s" style="margin: 8px 0 6px">
+                <span>Parte de su efectivo</span><b id="cash"></b>
+              </div>
+              <div class="seg tres" id="seg" role="group" aria-label="Parte del efectivo por compra"></div>
+            </div>
+            <div id="mercados"></div>
+          </div>
+          <div id="p2"><div id="equipo"></div></div>
+          <div id="p3"><div id="mejoras"></div></div>
+          <div id="p4">
+            <ul id="log"></ul>
+            <button id="reset">Volver al menú</button>
+          </div>
+        </div>
+        <div class="go">
+          <button class="gold px" id="study">Trabajar<small id="sx"></small></button>
+          <div id="xpb">
+            <span class="s">Experiencia</span><b class="px" id="xp">0</b><span class="s" id="xr"></span>
+          </div>
+          <button id="cerrar" style="grid-column: 1/-1">Cerrar el día</button>
+        </div>
+      </section>
+    </div>
+    <dialog id="dlg">
+      <div id="dcab">
+        <img id="dimg" class="av" alt="" hidden />
+        <h2 class="px" id="dt1"></h2>
+      </div>
+      <div id="dt2"></div>
+      <div id="dop"></div>
+    </dialog>
+    <script src="lib/three.min.js"></script>
+    <script src="js/1-motor.js"></script>
+    <script src="js/2-dibujos.js"></script>
+    <script src="js/3-escena.js"></script>
+    <script src="js/4-sonido.js"></script>
+    <script src="js/5-juego.js"></script>
+  </body>
+</html>
