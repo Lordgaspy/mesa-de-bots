@@ -1140,8 +1140,8 @@ ${Object.entries(DEPARTAMENTOS)
         'p',
         a.fallos ? 'neg' : 'pos',
         a.fallos
-          ? `Multa de ${eur(a.multa)} y −${7 * a.fallos} de reputación.`
-          : 'Todo en orden. +12 de reputación.',
+          ? `Multa de ${eur(a.multa)} y −${9 * a.fallos} de reputación.`
+          : 'Todo en orden. +10 de reputación.',
       ),
     );
     pregunta(a.fallos ? 'Auditoría con fallos' : 'Auditoría limpia', caja, [['Entendido', '', null]]);
@@ -1186,12 +1186,12 @@ ${Object.entries(DEPARTAMENTOS)
     }
     if (auditoria) {
       caja.append(
-        crea('h3', '', auditoria.fallos ? 'Auditoría con fallos' : 'Auditoría limpia: +12 de reputación'),
+        crea('h3', '', auditoria.fallos ? 'Auditoría con fallos' : 'Auditoría limpia: +10 de reputación'),
         ...auditoria.puntos.map(puntoAuditoria),
       );
       if (auditoria.fallos)
         caja.append(
-          crea('p', 'neg', `Multa de ${eur(auditoria.multa)} y −${7 * auditoria.fallos} de reputación.`),
+          crea('p', 'neg', `Multa de ${eur(auditoria.multa)} y −${9 * auditoria.fallos} de reputación.`),
         );
     }
     const cobrado = filas.reduce((s, f) => s + f.exito + f.fija + (f.contrato?.dinero || 0), 0);
@@ -1294,7 +1294,7 @@ ${Object.entries(DEPARTAMENTOS)
   $('metas').onclick = () => {
     if (C.objetivoCumplido(E) && E.final === 'visto' && fase < 5) return terminaFase();
     const AYUDA = {
-      2: 'Cómo cambia la confianza al cerrar:\n+12 si gana lo que esperaba\n+4 si gana menos\n−5 si pierde\n−6 si lo llevas tú y no mueves su dinero\n−18 si pierde más de su límite\n−10 más si no respetas lo que te pidió',
+      2: 'Cómo cambia la confianza al cerrar:\n+10 si gana lo que esperaba\n+2 si gana menos\n−6 si pierde\n−6 si lo llevas tú y no mueves su dinero\n−20 si pierde más de su límite\n−10 más si no respetas lo que te pidió',
       3: 'Cada tres días hay una auditoría. En Control ves ahora mismo qué saldría bien y qué no.',
       4: 'Un fondo cuenta cuando ha cumplido un contrato y va ganando desde que llegó.',
       5: 'Las plantas con más carga que capacidad son cuellos de botella: amplíalas o súbeles el presupuesto.',

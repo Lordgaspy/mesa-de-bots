@@ -127,7 +127,7 @@ test('comisión mixta: la fija se pierde si pasas el límite, la de éxito no se
   let r = cierra(e);
   let [carmen, hugo] = informe(r).filas;
   assert.equal(carmen.fija, 0);
-  assert.equal(carmen.cambio, -18);
+  assert.equal(carmen.cambio, -20);
   assert.ok(Math.abs(hugo.exito - 250 * 0.35) < 0.01);
   const e2 = r.estado;
   e2.momento = 'abierto';
