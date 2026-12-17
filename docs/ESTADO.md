@@ -33,7 +33,7 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
   "minuto": 510,
   "dia": 1,
   "momento": "abierto", // abierto | cerrado
-  "final": "", // "" | ganado | visto | quiebra
+  "final": "", // "" | ganado | visto | quiebra | vendida
   "vistas": { "2": true }, // introducciones ya vistas
 
   // Dinero y progreso
@@ -87,7 +87,7 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
       "aportado": 2000000,
       "efectivo": 2000000,
       "posiciones": {
-        "ORO": { "lado": 1, "unidades": 3.2, "entrada": 6600, "pagado": 6610 }, // lado −1: a la baja
+        "ORO": { "lado": 1, "unidades": 3.2, "entrada": 6600, "pagado": 6610, "desde": 640 }, // lado −1: a la baja
       },
       "base": 2000000, // valor al empezar el día
       "techo": 2000000, // mejor valor histórico: la comisión de éxito solo se cobra por encima
@@ -120,9 +120,11 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
       "sueldo": 18,
       "libre": false,
       "queja": false,
+      "vinculo": 50, // su relación contigo, 0 a 100
+      "dias": 0,
     },
   ],
-  "bots": [{ "mercado": "BTC", "estrategia": "tendencia" }], // tendencia | rebote
+  "bots": [{ "mercado": "BTC", "estrategia": "tendencia" }], // tendencia | rebote | propia1 a propia3
   "politica": { "corte": 80, "verificar": false },
 
   // Control
@@ -144,6 +146,27 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
   // Tú frente a comprar y mantener (base 100)
   "comparacion": { "tuyo": 100, "mantener": 100, "precios": { "BTC": 59580.82 } },
   "historico": [{ "dia": 1, "fase": 2, "caja": 420, "gestionado": 5500, "tuyo": 100.4, "mantener": 99.8 }],
+
+  // Historias
+  "estilo": "prudente", // "" (sin elegir) | prudente | agresiva | automatica
+  "memoria": [{ "dia": 9, "evento": "inspectorCobra", "persona": "" }], // consecuencias pendientes
+  "marcas": { "saraSocia": true }, // lo que ya ha pasado; decide el final
+  "rival": { "fuerza": 30, "robados": 0 }, // fuerza de 0 a 100
+  "indultos": 0, // auditorías con fallos que se perdonarán
+  "proximaHistoria": 0, // minuto desde el que puede salir otra historia
+
+  // Bots inventados por el jugador (hasta 3)
+  "taller": [
+    {
+      "nombre": "Caza caídas",
+      "cuando": "baja", // baja | sube | encima | debajo (de su media)
+      "cuanto": 1, // porcentaje
+      "ventana": 60, // minutos: 30, 60, 120 o 240
+      "gana": 2,
+      "pierde": 1.5,
+      "horas": 4, // vende con lo primero que ocurra
+    },
+  ],
 
   // Contadores y registro
   "ingresos": 0,
@@ -174,6 +197,7 @@ texto para el jugador. Cada acción sería un comando de una API, por ejemplo `P
 | `operar`                                                       | `cuenta`, `mercado`, `parte` (0 a 1), `lado`                      |
 | `cerrarPosicion`                                               | `cuenta`, `mercado`                                               |
 | `bot`                                                          | `indice`, `mercado` o `estrategia`                                |
+| `taller`                                                       | `indice` (0 a 2), `regla`                                         |
 | `mejorar`, `comprar`, `investigar`                             | `id`                                                              |
 | `contratar`, `despedir`                                        | `id`                                                              |
 | `ascender`                                                     | `id`, `area`                                                      |
@@ -193,6 +217,8 @@ texto para el jugador. Cada acción sería un comando de una API, por ejemplo `P
 | `empleado`, `bot`, `departamento`        | `equipo`, `bots`, `departamentos` |                                                 |
 | `cotizacion`                             | `mercados[].historial`            | clave: partida, mercado y minuto                |
 | `cierre_dia`                             | `historico[]`                     | solo se añade                                   |
+| `consecuencia`                           | `memoria[]`, `marcas`             | lo que aún puede volver                         |
+| `regla_bot`                              | `taller[]`                        |                                                 |
 | `pendiente`                              | `cola[]`                          | con su orden                                    |
 | `cliente`, `persona`, `mejora`, `evento` | `datos.js`                        | catálogos                                       |
 

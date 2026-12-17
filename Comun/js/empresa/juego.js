@@ -253,7 +253,8 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       pregunta(
         t.titulo,
         t.texto,
-        t.opciones.map(([a, b], i) => [a, b, responde(i)]),
+        t.opciones.map(([a, b], i) => [a, b, responde(i, () => E.final === 'vendida' && terminaFase())]),
+        q.persona,
       );
     }
   }
@@ -463,6 +464,14 @@ ${ids.map((id) => `<div class="card asset" id="as${id}"><div class="row"><div><h
   }
 
   // ---------- Equipo ----------
+  const relacion = (p) =>
+    p.vinculo >= 80
+      ? 'Confía en ti a ciegas.'
+      : p.vinculo >= 60
+        ? 'Está a gusto contigo.'
+        : p.vinculo >= 40
+          ? 'Todavía os estáis conociendo.'
+          : 'No se fía de ti.';
   const tarjetaPersona = (p) =>
     `<div class="card"><div class="cli"><img class="av" alt="" src="${cara(p.id)}"><div><div class="row"><h3>${PERSONAS[p.id].nombre}</h3><b id="pe-${p.id}"></b></div><p>${p.area ? AREAS[p.area].nombre : PERSONAS[p.id].detalle}</p><div class="conf"><span>Ánimo</span><span class="bar"><i id="pb-${p.id}"></i></span><span id="pa-${p.id}"></span></div></div></div><p id="pd-${p.id}" style="margin-top:8px"></p><div class="act">${fase === 4 && !p.area ? `<button class="gold" data-asciende="${p.id}">Ascender</button>` : ''}<button data-despide="${p.id}">Despedir</button></div></div>`;
   function montaEquipo() {
@@ -480,10 +489,11 @@ ${bots
         .map((id) => `<option value="${id}">${MERCADOS[id].nombre}</option>`)
         .join(
           '',
-        )}</select></label><label>Estrategia<select id="bs${i}"><option value="tendencia">Tendencia</option><option value="rebote">Rebote</option></select></label></div></div>`,
+        )}</select></label><label>Estrategia<select id="bs${i}"><option value="tendencia">Tendencia</option><option value="rebote">Rebote</option>${E.taller.map((t, k) => `<option value="propia${k + 1}">${t.nombre}</option>`).join('')}</select></label></div></div>`,
   )
   .join('')}
 <p class="s">Tendencia compra lo que sube y falla en un mercado lateral. Rebote compra lo que acaba de caer y falla si sigue cayendo.</p>
+<h2 class="px sec">Taller de bots</h2><div class="card"><p>Inventa tu propia regla y pruébala con 30 días de precios antes de dejarle dinero de nadie.</p><div class="act">${E.taller.map((t, k) => `<button data-taller="${k}">${t.nombre}</button>`).join('')}${E.taller.length < 3 ? `<button class="gold" data-taller="${E.taller.length}">Crear un bot</button>` : ''}</div></div>
 <h2 class="px sec">Contratar (${E.equipo.length} de ${maximo})</h2>${fuera.map((id) => `<div class="card row"><img class="av" alt="" src="${cara(id)}"><div style="flex:1"><h3>${PERSONAS[id].nombre}</h3><p>${PERSONAS[id].detalle}</p></div><button class="gold" data-contrata="${id}" style="flex:none">Contratar</button></div>`).join('')}`;
     for (const b of $('p-equipo').querySelectorAll('[data-contrata]')) {
       b.disabled = E.equipo.length >= maximo;
@@ -496,6 +506,8 @@ ${bots
       b.onclick = () => despide(b.dataset.despide);
     for (const b of $('p-equipo').querySelectorAll('[data-asciende]'))
       b.onclick = () => asciende(b.dataset.asciende);
+    for (const b of $('p-equipo').querySelectorAll('[data-taller]'))
+      b.onclick = () => abreTaller(Number(b.dataset.taller));
     for (const i of bots) {
       const cambia = (clave) => (ev) => {
         haz('bot', { indice: i, [clave]: ev.target.value });
@@ -505,6 +517,30 @@ ${bots
       $(`bm${i}`).onchange = cambia('mercado');
       $(`bs${i}`).onchange = cambia('estrategia');
     }
+  }
+  function abreTaller(indice) {
+    const { caja, lee } = pantallaTaller({
+      regla: E.taller[indice] || {
+        nombre: `Bot casero ${indice + 1}`,
+        cuando: 'debajo',
+        cuanto: 2,
+        ventana: 60,
+      },
+      mercados: Object.keys(E.mercados).map((id) => [id, MERCADOS[id].nombre]),
+      mercado: E.bots[0].mercado,
+      coste: C.costeOperar(E, { gestor: 'bot1' }),
+      pct,
+    });
+    pregunta(E.taller[indice] ? 'Ajustar el bot' : 'Nuevo bot', caja, [
+      [
+        'Guardar en el taller',
+        'Después, elígelo como estrategia de un bot',
+        () => {
+          if (haz('taller', { indice, regla: lee() })) globo(`${E.taller[indice].nombre} está listo.`);
+        },
+      ],
+      ['Salir sin guardar', '', null],
+    ]);
   }
   function despide(id) {
     const p = C.persona(E, id);
@@ -550,7 +586,7 @@ ${bots
       $(`pb-${p.id}`).className = p.animo >= 55 ? 'bien' : p.animo < 25 ? 'mal' : '';
       pon(
         `pd-${p.id}`,
-        `${gestor ? `Acierta cerca del ${Math.round(C.acierto(E, p) * 100)} % de las veces. ` : p.area ? `${AREAS[p.area].detalle} ` : ''}Cobra ${eur(p.sueldo)} al día.${gestor && n === 2 && max === 2 ? ' Con dos cuentas se cansa más del doble.' : ''}`,
+        `${gestor ? `Acierta cerca del ${Math.round(C.acierto(E, p) * 100)} % de las veces. ` : p.area ? `${AREAS[p.area].detalle} ` : ''}Cobra ${eur(p.sueldo)} al día. ${relacion(p)}${gestor && n === 2 && max === 2 ? ' Con dos cuentas se cansa más del doble.' : ''}`,
       );
     }
     E.bots.forEach((b, i) => {
@@ -700,6 +736,7 @@ ${Object.entries(DEPARTAMENTOS)
     $('p-control').innerHTML =
       `<div class="card"><div class="row"><h3>Próxima auditoría</h3><b id="aud"></b></div><div id="checks"></div></div>
 <div class="card"><h3>Reputación</h3><div class="conf"><span class="bar"><i id="rb"></i></span><span id="rn"></span></div><p style="margin-top:6px">Sube con auditorías limpias y clientes contentos. Por debajo de 20, los clientes empiezan a irse.</p></div>
+<div class="card" id="rivc"><div class="row"><h3>${RIVAL.nombre}, la competencia</h3><b id="rivn"></b></div><div class="conf"><span>Fuerza</span><span class="bar"><i id="rivb" class="mal"></i></span><span id="rivf"></span></div><p style="margin-top:6px">Crece cuando tus clientes pierden dinero y tu reputación baja.</p></div>
 <div class="card"><h3>Cortar pérdidas</h3><p id="cod"></p><div class="seg tres" style="margin:8px 0 0">${[
         [50, 'Pronto'],
         [80, 'Normal'],
@@ -741,6 +778,11 @@ ${Object.entries(DEPARTAMENTOS)
       $('checks').dataset.f = f;
       $('checks').replaceChildren(...puntos.map(puntoAuditoria));
     }
+    const fuera = E.marcas.rivalComprada ? 'Es tuya' : E.marcas.rivalCerrada ? 'Ha cerrado' : '';
+    $('rivc').hidden = !E.marcas.rivalLlega;
+    pon('rivn', fuera || (E.rival.robados ? `Te ha quitado ${E.rival.robados}` : ''));
+    pon('rivf', fuera ? '0' : String(Math.round(E.rival.fuerza)));
+    $('rivb').style.width = `${fuera ? 0 : E.rival.fuerza}%`;
     pon('rn', String(Math.round(E.reputacion)));
     $('rb').style.width = `${E.reputacion}%`;
     $('rb').className = E.reputacion >= 60 ? 'bien' : E.reputacion < 30 ? 'mal' : '';
@@ -786,9 +828,17 @@ ${Object.entries(DEPARTAMENTOS)
 
   // ---------- Diario ----------
   $('p-diario').innerHTML =
-    `${fase === 2 ? '<div class="card"><h3>Tú frente a comprar y mantener</h3><div id="graf"></div></div>' : ''}<ul id="log"></ul><button id="reset">Volver al menú</button>`;
+    `${fase === 2 ? '<div class="card"><h3>Tú frente a comprar y mantener</h3><div id="graf"></div></div>' : ''}<div class="card"><h3 id="his"></h3><p id="hisd"></p></div><ul id="log"></ul><button id="reset">Volver al menú</button>`;
   function pintaDiario() {
     if (fase === 2) pintaGrafico('graf');
+    pon('his', E.estilo ? `Empresa ${ESTILOS[E.estilo].nombre.toLowerCase()}` : 'Aún sin estilo');
+    const n = E.memoria.length;
+    pon(
+      'hisd',
+      n
+        ? `${n === 1 ? 'Una decisión tuya todavía puede volver' : `${n} decisiones tuyas todavía pueden volver`}.`
+        : 'No tienes nada pendiente. De momento.',
+    );
     const t = E.diario.join('|');
     if ($('log').dataset.t === t) return;
     $('log').dataset.t = t;
@@ -1086,6 +1136,7 @@ ${Object.entries(DEPARTAMENTOS)
     const f = JSON.stringify([
       E.cuentas.map((c) => [c.id, c.gestor]),
       E.equipo.map((p) => [p.id, p.rol, p.area]),
+      E.taller.map((t) => t.nombre),
       C.numBots(E),
       !!E.mejoras.cortos,
     ]);
@@ -1290,6 +1341,15 @@ ${Object.entries(DEPARTAMENTOS)
     `Tus clientes ${pct(E.comparacion.tuyo / 100 - 1)}; comprar y mantener ${pct(E.comparacion.mantener / 100 - 1)}`,
   ];
   function terminaFase() {
+    if (E.final === 'vendida') {
+      Sala.mudanza(1);
+      Snd.mood(1);
+      const f = epilogo(E);
+      return pregunta(f.titulo, [f.texto, '', ...f.lineas].join('\n'), [
+        ['Volver al principio de la torre', 'Como si nunca hubieras firmado', deNuevo],
+        ['Volver a la habitación', '', () => Guardado.irA(1, { empresa: E })],
+      ]);
+    }
     if (E.final === 'quiebra') {
       Sala.animo('sad', 999);
       Snd.mood(1);
@@ -1313,11 +1373,10 @@ ${Object.entries(DEPARTAMENTOS)
           if (E.final === 'ganado') haz('seguir');
           if (E.momento === 'cerrado') noche();
         };
+        const f = TORRE ? epilogo(E) : { ...final, lineas: [] };
         pregunta(
-          final.titulo,
-          `Día ${E.dia}. ${final.texto}\n\n${resumen()
-            .map((x) => `• ${x}`)
-            .join('\n')}`,
+          f.titulo,
+          `Día ${E.dia}. ${f.texto}\n\n${[...f.lineas, ...(f.lineas.length ? [''] : []), ...resumen().map((x) => `• ${x}`)].join('\n')}`,
           [
             ...(fase < 5 ? [[final.boton, 'Empieza la siguiente fase', salta]] : []),
             ['Seguir jugando aquí', fase < 5 ? 'Podrás dar el salto más adelante' : '', sigue],
@@ -1426,7 +1485,7 @@ ${Object.entries(DEPARTAMENTOS)
     const manana = () => E.momento === 'cerrado' && haz('pasarNoche');
     if (E.vistas[fase]) manana();
     else intro(manana);
-    if (E.final === 'quiebra' || E.final === 'ganado') terminaFase();
+    if (['quiebra', 'ganado', 'vendida'].includes(E.final)) terminaFase();
   };
   // Lo que llega de la habitación, si está terminada
   function equipaje() {
@@ -1444,7 +1503,7 @@ ${Object.entries(DEPARTAMENTOS)
   function partidaInicial() {
     const p = Guardado.lee();
     if (p.empresa === 'ejemplo') return creaEjemplo(fase, semilla());
-    if (p.empresa?.fase === fase) return p.empresa;
+    if (p.empresa?.fase === fase) return Motor.completa(p.empresa);
     if (fase === 2 && p.garajeAntiguo) return Motor.desdeGarajeAntiguo(p.garajeAntiguo, semilla());
     return fase === 2 ? Motor.nueva(equipaje(), semilla()) : creaEjemplo(fase, semilla());
   }
@@ -1452,7 +1511,7 @@ ${Object.entries(DEPARTAMENTOS)
     const p = Guardado.lee().inicioFase;
     E =
       p?.fase === fase
-        ? { ...p, semilla: semilla() }
+        ? Motor.completa({ ...structuredClone(p), semilla: semilla() })
         : fase === 2
           ? Motor.nueva(equipaje(), semilla())
           : creaEjemplo(fase, semilla());

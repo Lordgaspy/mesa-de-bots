@@ -23,6 +23,16 @@ Todo el dinero es ficticio y los precios son simulados. No es una herramienta de
 | [4. Planta](Fase4/planta)         | Firmas contratos con fondos y nombras jefes que deciden    | 2 fondos en positivo y 75.000 € para el edificio |
 | [5. Torre](Fase5/torre)           | Repartes presupuesto entre seis plantas y pasas una crisis | 20 M€ gestionados, 80 de reputación y una crisis |
 
+## Lo que lo hace distinto
+
+- **Las decisiones vuelven.** Si le prometes un puesto al inspector, vendrá a por él. Si cubres el primer
+  error de Nora, no lo olvidará.
+- **Tu equipo tiene historia.** Nueve personas, y una relación contigo que cambia según cómo las trates.
+- **Hay alguien enfrente.** Nimbia crece cuando flojeas, te quita clientes y quizá acabe en venta. O quiera comprarte.
+- **Puedes inventar tu propio bot.** Escribes la regla y la pruebas en 20 días de precios conocidos y 10 que no había
+  visto. Casi ninguna funciona en los dos: es la misma trampa en la que caen los bots de verdad.
+- **Cuatro finales**, según tu estilo de empresa y lo que hiciste por el camino.
+
 ## Jugar
 
 Necesitas Java 21 o Node 20. Desde la carpeta del proyecto, con uno de los dos:
@@ -61,6 +71,8 @@ Comun/
   js/empresa/           Fases 2 a 5
     mercado.js          Precios simulados, detrás de una interfaz
     datos.js            Clientes, fondos, personas, mejoras y dilemas
+    historias.js        Personas, rival, consecuencias y finales
+    taller.js           Bots inventados por el jugador y su prueba
     motor.js            Reglas: Motor.aplica(estado, acción)
     automatico.js       El encargado de «Ver solo»
     sala.js             Lo común de las escenas: luces, gestos y paseos

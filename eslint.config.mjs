@@ -14,6 +14,13 @@ const COMPARTIDOS = [
   'creaSala',
   'creaEjemplo',
   'Automatico',
+  'Taller',
+  'pantallaTaller',
+  'HISTORIAS',
+  'RIVAL',
+  'ESTILOS',
+  'ARCOS',
+  'epilogo',
   'Motor',
 ];
 const DATOS = [

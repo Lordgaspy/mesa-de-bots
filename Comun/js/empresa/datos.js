@@ -795,7 +795,7 @@ const EVENTOS = {
   },
   compra: {
     fases: [5],
-    titulo: 'Un rival está en venta',
+    titulo: 'Una gestora pequeña está en venta',
     texto: 'Tiene buenos clientes, malas cuentas y prisa.',
     opciones: [
       {
