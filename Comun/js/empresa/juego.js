@@ -33,7 +33,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
 <section id="panel" aria-label="Panel de juego">
   <div class="tabs" role="tablist">${PESTANAS.map(([id, t]) => `<button role="tab" id="t-${id}">${t}</button>`).join('')}</div>
   <div id="body"><p id="tip"></p><div id="crisis" class="card aviso" hidden></div>${PESTANAS.map(([id]) => `<div id="p-${id}"></div>`).join('')}</div>
-  <div class="go"><button class="gold px" id="study">Trabajar<small id="sx"></small></button><div id="xpb"><span class="s">${TORRE ? 'Investigación' : 'Experiencia'}</span><b class="px" id="xp">0</b><span class="s" id="xr"></span></div><button id="cerrar" style="grid-column:1/-1">Cerrar el día</button></div>
+  <div class="go"><button class="gold px" id="study">Trabajar<small id="sx"></small></button><div id="xpb"><span class="s">${TORRE ? 'Investigación' : 'Experiencia'}</span><b class="px" id="xp">0</b><span class="s" id="xr"></span></div><div class="pie"><button id="solo" aria-pressed="false">Ver solo</button><button id="cerrar">Cerrar el día</button></div></div>
 </section>`;
   if (!$('dlg')) {
     const d = document.createElement('dialog');
@@ -91,6 +91,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   let resto = 0;
   let ocupado = true;
   let guardado = 0;
+  let solo = false; // la empresa funciona sola y tú miras
   let firma = '';
   const Sala = creaSala();
 
@@ -160,6 +161,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       }),
     );
     if (!$('dlg').open) $('dlg').showModal();
+    $('dop').firstChild.focus({ preventScroll: true });
     $('dlg').scrollTop = 0;
   }
   $('dlg').oncancel = (ev) => ev.preventDefault();
@@ -822,7 +824,8 @@ ${Object.entries(DEPARTAMENTOS)
       ...E.equipo.map((p, i) => ({
         id: p.id,
         punto: `p${i}`,
-        texto: PERSONAS[p.id].nombre,
+        // En la planta hay mucha gente: el nombre sale al tocar a la persona, o si está agotada
+        texto: fase === 4 && p.animo >= 25 ? '' : PERSONAS[p.id].nombre,
         persona: p,
         cuentas: lleva(p.id),
         abre: () => (p.rol === 'gestor' ? abreMesa(p.id) : abrePersona(p)),
@@ -906,8 +909,8 @@ ${Object.entries(DEPARTAMENTOS)
     );
     for (const { boton: b, mesa } of lista) {
       const p = Sala.puntos[mesa.punto];
-      b.hidden = !p;
-      if (!p) continue;
+      b.hidden = !p || !b.childElementCount;
+      if (b.hidden) continue;
       const w = b.offsetWidth;
       const h = b.offsetHeight;
       const x = Math.max(4, Math.min(ancho - w - 4, p[0] - w / 2));
@@ -929,7 +932,7 @@ ${Object.entries(DEPARTAMENTOS)
       Snd.play('cat');
       return flota('Prrr', x - 20, y - 30);
     }
-    rotulos.get(que)?.mesa.abre();
+    [...rotulos.values()].find((r) => r.mesa.punto === que)?.mesa.abre();
   };
   function flota(t, x, y) {
     if (calma) return;
@@ -1127,7 +1130,10 @@ ${Object.entries(DEPARTAMENTOS)
     pon('sx', `+${num(C.porTrabajo(E), 1)} de ${TORRE ? 'investigación' : 'experiencia'}`);
     const puede = C.minuto(E) >= Motor.CIERRE_BOLSA;
     $('cerrar').disabled = !puede;
-    pon('cerrar', puede ? 'Cerrar el día' : 'Cerrar el día (desde las 17:30)');
+    pon('cerrar', puede ? 'Cerrar el día' : 'Cerrar a las 17:30');
+    pon('solo', solo ? 'Tomar el mando' : 'Ver solo');
+    $('solo').setAttribute('aria-pressed', solo);
+    $('app').classList.toggle('solo', solo);
     Sala.pinta(E, mercado, planta);
   }
 
@@ -1170,7 +1176,19 @@ ${Object.entries(DEPARTAMENTOS)
     if (!r) return;
     const { filas, gasto, aviso, auditoria } = r.eventos.find((x) => x.tipo === 'cierre');
     const caja = document.createDocumentFragment();
-    for (const f of filas) {
+    const cobrado = filas.reduce((s, f) => s + f.exito + f.fija + (f.contrato?.dinero || 0), 0);
+    const neto = cobrado - gasto - (auditoria?.multa || 0);
+    const hayClientes = filas.length > 0;
+    const tuyo = E.comparacion.tuyo / antes.tuyo - 1;
+    const mantener = E.comparacion.mantener / antes.mantener - 1;
+    // Primero, el día en tres líneas
+    const cuentasDia = crea('div', 'cuentas');
+    const dato = (a, b, clase) => cuentasDia.append(crea('span', '', a), crea('span', clase || '', b));
+    dato('Resultado', conSigno(neto) || eur(0), neto < 0 ? 'neg' : 'pos');
+    dato('Caja', eurCorto(E.caja));
+    if (hayClientes) dato('Tus clientes', `${pct(tuyo)} (mantener, ${pct(mantener)})`);
+    caja.append(cuentasDia);
+    const filaCliente = (f) => {
       const d = crea('div', 'fila');
       d.append(
         Object.assign(crea('img', 'av'), { src: cara(f.cuenta), alt: '' }),
@@ -1182,29 +1200,48 @@ ${Object.entries(DEPARTAMENTOS)
           `Confianza ${f.cambio >= 0 ? '+' : '−'}${Math.abs(f.cambio)}, ahora ${Math.round(f.confianza)}. ${PORQUE(f)}`,
         ),
       );
-      caja.append(d);
-    }
-    if (auditoria) {
+      return d;
+    };
+    // Después, lo que pide atención
+    const fallados = auditoria?.puntos.filter((p) => !p.ok) || [];
+    if (auditoria)
       caja.append(
-        crea('h3', '', auditoria.fallos ? 'Auditoría con fallos' : 'Auditoría limpia: +10 de reputación'),
-        ...auditoria.puntos.map(puntoAuditoria),
+        crea(
+          'p',
+          fallados.length ? 'neg' : 'pos',
+          fallados.length
+            ? `Auditoría con fallos: multa de ${eur(auditoria.multa)} y −${9 * fallados.length} de reputación.`
+            : 'Auditoría limpia: +10 de reputación.',
+        ),
+        ...fallados.map(puntoAuditoria),
       );
-      if (auditoria.fallos)
-        caja.append(
-          crea('p', 'neg', `Multa de ${eur(auditoria.multa)} y −${9 * auditoria.fallos} de reputación.`),
-        );
+    const preocupa = (f) =>
+      f.seVa || f.normaRota || !f.fija || f.confianza < 30 || (f.contrato && f.contrato.ok !== true);
+    const malos = filas.filter(preocupa);
+    if (malos.length) caja.append(crea('h3', '', 'Necesita tu atención'), ...malos.map(filaCliente));
+    // Y el resto, plegado
+    const resto = filas.filter((f) => !preocupa(f));
+    if (resto.length || hayClientes) {
+      const mas = crea('details');
+      const desglose = crea('div', 'cuentas');
+      for (const [a, b] of [
+        ['Cobras', conSigno(cobrado)],
+        ['Gastos', conSigno(-gasto)],
+      ])
+        desglose.append(crea('span', '', a), crea('span', '', b));
+      mas.append(
+        crea(
+          'summary',
+          '',
+          resto.length
+            ? `${malos.length ? 'El resto' : 'Todo tranquilo'}: ${resto.length} ${resto.length === 1 ? 'cliente' : 'clientes'}`
+            : 'Cobros y gastos',
+        ),
+        ...resto.map(filaCliente),
+        desglose,
+      );
+      caja.append(mas);
     }
-    const cobrado = filas.reduce((s, f) => s + f.exito + f.fija + (f.contrato?.dinero || 0), 0);
-    const cuentasDia = crea('div', 'cuentas');
-    const dato = (a, b) => cuentasDia.append(crea('span', '', a), crea('span', '', b));
-    dato('Cobras', conSigno(cobrado));
-    dato('Gastos', conSigno(-gasto));
-    dato('Caja', eurCorto(E.caja));
-    if (E.cuentas.length) {
-      dato('Hoy, tus clientes', pct(E.comparacion.tuyo / antes.tuyo - 1));
-      dato('Comprar y mantener', pct(E.comparacion.mantener / antes.mantener - 1));
-    }
-    caja.append(cuentasDia);
     if (aviso === 'prestamo')
       caja.append(
         crea(
@@ -1216,13 +1253,16 @@ ${Object.entries(DEPARTAMENTOS)
     if (aviso === 'pagada') caja.append(crea('p', 'pos', 'Devuelves el préstamo del banco.'));
     Snd.play(cobrado >= gasto ? 'win' : 'rev');
     const acaba = E.final === 'ganado' || E.final === 'quiebra';
+    // En «Ver solo» basta un cartel; el resumen completo solo sale si algo acaba o hay problemas de verdad
+    if (solo && !acaba && !aviso && !fallados.length && !malos.some((f) => f.seVa))
+      return velo(`Día ${E.dia}: ${conSigno(neto) || eur(0)}`, () => haz('pasarNoche'), 1300);
     pregunta(`Cierre del día ${E.dia}`, caja, [
       [acaba ? 'Seguir' : 'Hasta mañana', '', acaba ? terminaFase : noche],
     ]);
     pinta();
   }
   $('cerrar').onclick = cierre;
-  function velo(texto, f) {
+  function velo(texto, f, espera = 900) {
     ocupado = true;
     pon('veil', texto);
     $('veil').classList.add('on');
@@ -1235,7 +1275,7 @@ ${Object.entries(DEPARTAMENTOS)
         pinta();
         guarda();
       },
-      calma ? 50 : 900,
+      calma ? 50 : espera,
     );
   }
   const noche = () => velo('Hasta mañana…', () => haz('pasarNoche'));
@@ -1316,6 +1356,14 @@ ${Object.entries(DEPARTAMENTOS)
       pinta();
     };
   }
+  $('solo').onclick = () => {
+    solo = !solo;
+    if (solo) {
+      vel = vel || 1;
+      globo('La empresa funciona sola. Se parará cuando haya algo importante que decidir.');
+    }
+    pinta();
+  };
   $('study').onclick = () => {
     const v = C.porTrabajo(E);
     haz('trabajar');
@@ -1443,7 +1491,7 @@ ${Object.entries(DEPARTAMENTOS)
   $('reset').onclick = menu;
 
   // ---------- Pruebas ----------
-  // Juega solo unos días con las respuestas más prudentes
+  // Pasa unos días de golpe con el piloto automático
   function simula(dias) {
     if ($('dlg').open) return 'Cierra antes el diálogo.';
     if (!$('menu').hidden) empieza();
@@ -1452,19 +1500,9 @@ ${Object.entries(DEPARTAMENTOS)
       const aplica = (tipo, datos) => (E = Motor.aplica(E, { tipo, ...datos }).estado);
       while (E.momento === 'abierto' && C.minuto(E) < Motor.FIN_DIA) {
         while (E.cola.length) {
-          const q = E.cola[0];
-          aplica('responder', {
-            opcion:
-              q.tipo === 'llamada'
-                ? 1
-                : q.tipo === 'dilema'
-                  ? Math.max(
-                      0,
-                      EVENTOS[q.evento].opciones.findIndex((o) => !o.ef?.expediente),
-                    )
-                  : 0,
-          });
+          aplica('responder', { opcion: Automatico.respuesta(E, { dilemas: true }) });
         }
+        for (const { tipo, ...datos } of Automatico.gestiona(E)) aplica(tipo, datos);
         aplica('avanzar', { minutos: 30 });
       }
       if (E.momento === 'abierto') aplica('cerrarDia');
@@ -1504,16 +1542,34 @@ ${Object.entries(DEPARTAMENTOS)
   });
 
   // ---------- Bucle ----------
+  const RITMO_SOLO = 9; // un día entero en unos 15 segundos
+  function respondeSolo(opcion) {
+    const q = E.cola[0];
+    haz('responder', { opcion });
+    if (q.tipo === 'visita') globo(`Nuevo cliente: ${ficha(q.cuenta).nombre}.`, 'cuentas');
+    if (q.tipo === 'llamada') globo(`${ficha(q.cuenta).nombre} llama, preocupado. Se lo explican con calma.`);
+    if (q.tipo === 'queja') globo(`${PERSONAS[q.persona].nombre} no puede más y se toma la tarde libre.`);
+  }
   function bucle() {
     const ahora = Date.now();
     const dt = Math.min(1.5, (ahora - ultimo) / 1000);
     ultimo = ahora;
     if (ocupado || document.hidden) return;
     E = Motor.aplica(E, { tipo: 'pasaTiempo', segundos: dt }).estado;
-    resto += dt * vel * 4; // a x1, cada segundo son cuatro minutos
-    const minutos = Math.floor(resto);
+    resto += dt * vel * 4 * (solo ? RITMO_SOLO : 1); // a x1, cada segundo son cuatro minutos
+    let minutos = Math.floor(resto);
     resto -= minutos;
-    if (minutos && !E.cola.length) haz('avanzar', { minutos });
+    if (solo && vel) {
+      // De diez en diez minutos, para que el encargado reaccione a tiempo
+      for (; minutos > 0 && !E.cola.length && C.minuto(E) < Motor.CIERRE_BOLSA + 5; minutos -= 10) {
+        for (const { tipo, ...datos } of Automatico.gestiona(E))
+          E = Motor.aplica(E, { tipo, ...datos }).estado;
+        haz('avanzar', { minutos: Math.min(10, minutos) });
+      }
+      const opcion = E.cola.length ? Automatico.respuesta(E) : null;
+      if (opcion !== null) respondeSolo(opcion);
+      else if (!ocupado && !E.cola.length && C.minuto(E) >= Motor.CIERRE_BOLSA + 5) cierre();
+    } else if (minutos && !E.cola.length) haz('avanzar', { minutos });
     if (!ocupado && E.cola.length) atiende(E.cola[0]);
     else if (!ocupado && C.minuto(E) >= Motor.FIN_DIA) cierre();
     if (ahora - guardado > 5000) {

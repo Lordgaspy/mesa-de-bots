@@ -258,6 +258,28 @@ test('Una partida guardada se puede seguir después de cerrar', { timeout: 60000
   await contexto.close();
 });
 
+test('«Ver solo» hace avanzar los días sin tocar nada', { timeout: 120000 }, async () => {
+  const { contexto, pagina, juego, errores, partidaGuardada } = await abre('movil', {
+    version: 2,
+    fase: 4,
+    alcanzada: 4,
+    empresa: 'ejemplo',
+  });
+  await esperaFase(pagina, 4);
+  await entra(juego);
+  await juego.locator('#solo').click();
+  // Solo los dilemas piden una respuesta
+  for (let i = 0; i < 80 && (await partidaGuardada()).empresa.dia < 2; i++) {
+    await pagina.waitForTimeout(700);
+    await responde(juego, pagina);
+  }
+  assert.ok((await partidaGuardada()).empresa.dia >= 2, 'ha pasado al menos un día');
+  await juego.locator('#solo').click();
+  assert.equal(await juego.locator('#solo').getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(errores, []);
+  await contexto.close();
+});
+
 test('De la habitación al garaje, con los ahorros en la maleta', { timeout: 120000 }, async () => {
   const { contexto, pagina, juego, errores, partidaGuardada } = await abre('movil');
   await esperaFase(pagina, 1);

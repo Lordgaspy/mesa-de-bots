@@ -34,6 +34,9 @@ npm run jugar        # con Node
 
 Abre <http://localhost:8000>. La partida se guarda sola en el navegador.
 
+¿Solo quieres mirar? Pulsa **Ver solo**: la empresa trabaja por su cuenta a cámara rápida y se para
+cuando hay un dilema que resolver. No compra ni contrata por ti.
+
 ## Panel de pruebas
 
 El botón **Pruebas**, arriba a la izquierda, sirve para probar el juego sin jugarlo entero:
@@ -59,7 +62,8 @@ Comun/
     mercado.js          Precios simulados, detrás de una interfaz
     datos.js            Clientes, fondos, personas, mejoras y dilemas
     motor.js            Reglas: Motor.aplica(estado, acción)
-    sala.js             Lo común de las escenas
+    automatico.js       El encargado de «Ver solo»
+    sala.js             Lo común de las escenas: luces, gestos y paseos
     juego.js            La pantalla: pinta el estado y manda acciones
 Fase1/ … Fase5/         El decorado y los textos de cada fase
 pruebas/                Pruebas del motor y recorrido en el navegador

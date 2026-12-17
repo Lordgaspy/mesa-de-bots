@@ -175,6 +175,7 @@ function montaSala(decora) {
   ) => {
     const g = grp(x, 0, z);
     g.scale.setScalar(escala);
+    esc.mancha(lista.length > 1 ? 4.6 : 3.7, 2.7, 0, 0, 0.1, g);
     rb(lista.length > 1 ? 3.3 : 2.5, 0.1, 1.3, 0.03, tablero, 0, 1.39, 0, g);
     const lado = lista.length > 1 ? 1.5 : 1.1;
     for (const k of [-lado, lado]) box(0.1, 1.39, 1.1, pata, k, 0, 0, g);
@@ -311,6 +312,145 @@ function montaSala(decora) {
   });
   const visita = esc.sprite(22, 41, u, ...d.visita);
   visita.m.visible = false;
+  // Cada persona tiene su mancha en el suelo y una figura de pie para cuando se levanta
+  const manchaDe = (p) => p && esc.mancha(u * 30, u * 24, p[0], p[1], p[2], sc, 0.6);
+  manchaDe(d.heroe);
+  const manchaVisita = manchaDe(d.visita);
+  manchaVisita.visible = false;
+  equipo.forEach((x, i) => {
+    x.sitio = d.puestos[i];
+    x.mancha = manchaDe(x.sitio);
+    x.pie = esc.sprite(22, 41, u, ...x.sitio);
+    x.pie.m.visible = x.mancha.visible = x.pie.m.castShadow = false;
+    x.ruta = null;
+  });
+
+  // ---------- Gestos: iconos pixelados que suben sobre la cabeza ----------
+  const ICONOS = {
+    alerta: ['#ff8d78', '..##..', '..##..', '..##..', '..##..', '......', '..##..'],
+    dinero: ['#ffcb66', '.####.', '##..##', '####..', '####..', '##..##', '.####.'],
+    sube: ['#6fe0b0', '..##..', '.####.', '######', '..##..', '..##..', '..##..'],
+    cansado: ['#9fb4ff', '######', '....##', '...##.', '..##..', '.##...', '######'],
+    feliz: ['#ff8fb0', '.#..#.', '######', '######', '.####.', '..##..', '......'],
+  };
+  const texturas = {};
+  for (const [nombre, [color, ...filas]] of Object.entries(ICONOS))
+    texturas[nombre] = tex(
+      8,
+      8,
+      (g) => {
+        const pinta = (c, dx, dy) => {
+          g.fillStyle = c;
+          filas.forEach((f, y) =>
+            [...f].forEach((k, x) => k === '#' && g.fillRect(x + 1 + dx, y + 1 + dy, 1, 1)),
+          );
+        };
+        for (const [a, b] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+          pinta('#1d1216', a, b);
+        pinta(color, 0, 0);
+      },
+      true,
+    );
+  const gestos = Array.from({ length: 10 }, () => {
+    const m = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false }));
+    m.scale.setScalar(u * 13);
+    m.visible = false;
+    sc.add(m);
+    return { m, t: 0 };
+  });
+  function gesto(punto, nombre, retraso = 0) {
+    const g = gestos.find((x) => x.t <= 0);
+    if (!g || !punto || calm) return;
+    g.t = 1.7 + retraso;
+    g.y = punto[1] + u * 62;
+    g.m.material.map = texturas[nombre];
+    g.m.material.needsUpdate = true;
+    g.m.position.set(punto[0], g.y, punto[2]);
+  }
+
+  // ---------- Paseos: de vez en cuando alguien se levanta ----------
+  let proximoPaseo = 9;
+  function levanta(x) {
+    const [sx, sy, sz] = x.sitio;
+    const destino = d.paseos[Math.floor(Math.random() * d.paseos.length)];
+    const ida = [[sx, sz + 0.25], [sx, d.pasillo(sz)], [destino[0], d.pasillo(sz)], destino];
+    x.ruta = { puntos: [...ida, 'espera', ...ida.slice(0, 3).reverse()], i: 0, espera: 3, y: sy };
+    x.pie.m.position.x = sx;
+    x.pie.m.position.z = sz;
+  }
+  function anda(x, t, dt) {
+    const r = x.ruta;
+    const meta = r.puntos[r.i];
+    if (!meta) return void (x.ruta = null);
+    const p = x.pie.m.position;
+    let camina = true;
+    if (meta === 'espera') {
+      camina = false;
+      if ((r.espera -= dt) <= 0) r.i++;
+    } else {
+      const dx = meta[0] - p.x;
+      const dz = meta[1] - p.z;
+      const falta = Math.hypot(dx, dz);
+      const paso = dt * u * 42;
+      if (falta <= paso) {
+        [p.x, p.z] = meta;
+        r.i++;
+      } else {
+        p.x += (dx / falta) * paso;
+        p.z += (dz / falta) * paso;
+      }
+    }
+    const f = camina ? Math.floor(t * 6) % 2 : 0;
+    p.y = r.y + alturaPie + (f ? u * 1.2 : 0);
+    x.mancha.position.x = p.x;
+    x.mancha.position.z = p.z;
+    x.pie.show(`${x.id}p${f}`, () => Dibujos.pie(Dibujos.W[x.id], f));
+  }
+
+  // Motas de polvo en la luz
+  const motas = new T.BufferGeometry();
+  const NM = 46;
+  const sitioMota = new Float32Array(NM * 3);
+  const [fx, fz] = d.suelo || [5, 4.4];
+  for (let i = 0; i < NM; i++)
+    sitioMota.set(
+      [(Math.random() * 2 - 1) * fx, 0.6 + Math.random() * 3.4, (Math.random() * 2 - 1) * fz],
+      i * 3,
+    );
+  motas.setAttribute('position', new T.BufferAttribute(sitioMota, 3));
+  const polvo = new T.Points(
+    motas,
+    new T.PointsMaterial({
+      color: '#ffdfa8',
+      size: 1.4 * Math.min(devicePixelRatio || 1, 2),
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
+  );
+  polvo.visible = !d.sinPolvo;
+  sc.add(polvo);
+
+  // La luz cambia de color con la hora, y se vuelve roja en una crisis
+  const LUZ = {
+    dia: [new T.Color('#ffdcb0'), new T.Color('#b4c0ee'), 1.6],
+    tarde: [new T.Color('#ff9a5e'), new T.Color('#a88ad0'), 1.35],
+    noche: [new T.Color('#ffb878'), new T.Color('#6f7fd6'), 0.9],
+  };
+  let luzT = LUZ.noche;
+  let ambienteT = 0.65;
+  let crisis = false;
+  const ROJO = new T.Color('#ff3b2e');
+  const tono = new T.Color();
+  const antes = {};
+  let celebra = 0;
+
   const gato = esc.sprite(22, 13, u * 0.88, ...d.gato);
   const cajas = grp();
   for (const [x, z, w, h, giro, y = 0] of d.cajas || []) {
@@ -321,6 +461,7 @@ function montaSala(decora) {
   }
   cajas.visible = false;
 
+  const alturaPie = (41 * u) / 0.84 / 2;
   let animo = '';
   let animoT = 0;
   let tecleo = 0;
@@ -336,10 +477,12 @@ function montaSala(decora) {
     animo(a, segundos = 2.2) {
       animo = a;
       animoT = segundos;
+      if (a === 'win') celebra = Math.min(segundos, 4);
+      if (a === 'win') gesto(d.heroe, 'sube');
     },
     visita(id) {
       quienVisita = id || '';
-      visita.m.visible = !!id;
+      visita.m.visible = manchaVisita.visible = !!id;
       esc.sombras();
     },
     mudanza(v) {
@@ -370,10 +513,11 @@ function montaSala(decora) {
       if (h !== hora) {
         hora = h;
         const dia = h >= 8 && h < 18;
-        base.hemi.intensity = dia ? d.dia || 1.1 : d.noche || 0.65;
-        base.key.intensity = dia ? 1.6 : 0.95;
+        luzT = dia ? LUZ.dia : h >= 18 && h < 20 ? LUZ.tarde : LUZ.noche;
+        ambienteT = dia ? d.dia || 1.1 : d.noche || 0.65;
         d.alCambiarHora?.(h, dia);
       }
+      cuentaGestos(e);
       const f = JSON.stringify([
         e.compras,
         e.mejoras,
@@ -389,14 +533,39 @@ function montaSala(decora) {
         silla = e.fase > 2 ? 2 : Number(e.muebles.silla || 0);
         equipo.forEach((x, i) => {
           const q = e.equipo[i];
-          x.id = q?.id || '';
-          x.s.m.visible = !!q && !q.libre;
+          x.id = q && !q.libre ? q.id : '';
+          if (!x.id) x.ruta = null;
+          x.s.m.visible = x.mancha.visible = !!x.id;
         });
         d.alCambiar?.(e, sitio);
         esc.sombras();
       }
     },
   };
+  // Compara con lo último que vio y saca un gesto por cada cosa que ha pasado
+  function cuentaGestos(e) {
+    const sitioDe = (g) => {
+      if (g === 'tu') return d.heroe;
+      const i = e.equipo.findIndex((p) => p.id === g);
+      return i >= 0 ? d.puestos?.[i] : g?.startsWith('bot') ? d.sitioBots : null;
+    };
+    crisis = !!e.crisis;
+    const ahora = {};
+    for (const c of e.cuentas) {
+      ahora[c.id] = c.operaciones;
+      if (antes.dia === e.dia && c.operaciones > (antes[c.id] ?? 0)) gesto(sitioDe(c.gestor), 'dinero');
+    }
+    if (e.noticia && antes.noticia !== e.noticia.texto)
+      [d.heroe, ...(d.puestos || []).slice(0, e.equipo.length)].forEach(
+        (p, i) => i < 4 && gesto(p, e.noticia.sentido > 0 ? 'sube' : 'alerta', i * 0.12),
+      );
+    for (const p of e.equipo) {
+      ahora[`a${p.id}`] = p.animo < 25;
+      if (p.animo < 25 && antes[`a${p.id}`] === false) gesto(sitioDe(p.id), 'cansado');
+    }
+    for (const k in antes) delete antes[k];
+    Object.assign(antes, ahora, { dia: e.dia, noticia: e.noticia?.texto });
+  }
   esc.alPintar = () => sala.alPintar?.();
   esc.alTocar = (que, x, y) => sala.alTocar?.(que, x, y);
 
@@ -415,11 +584,59 @@ function montaSala(decora) {
         heroe.m.position.y =
           d.heroe[1] + alturaSentado + (animo === 'win' && !calm ? Math.abs(Math.sin(t * 9)) * 0.14 : 0);
       }
+      if (celebra > 0) celebra -= dt;
       equipo.forEach((x, i) => {
-        if (!x.id) return;
+        if (!x.id) {
+          x.pie.m.visible = false;
+          return;
+        }
+        const salta = celebra > 0 && !calm;
+        x.pie.m.visible = salta || !!x.ruta;
+        x.s.m.visible = !x.pie.m.visible;
+        if (x.ruta && !salta) return anda(x, t, dt);
+        if (salta) {
+          if (!x.ruta) x.pie.m.position.set(x.sitio[0], 0, x.sitio[2]);
+          x.pie.m.position.y = x.sitio[1] + alturaPie + Math.abs(Math.sin(t * 8 + i)) * u * 8;
+          const p = Math.floor(t * 6 + i) % 2;
+          return x.pie.show(`${x.id}p${p}`, () => Dibujos.pie(Dibujos.W[x.id], p));
+        }
+        x.mancha.position.x = x.sitio[0];
+        x.mancha.position.z = x.sitio[2];
         const f = calm ? 0 : Math.floor(t * 4.3 + i * 1.7) % 3;
         x.s.show(x.id + f, () => Dibujos.espaldas(f, 2, Dibujos.W[x.id]));
       });
+      if (d.paseos && !calm && t > proximoPaseo) {
+        const libres = equipo.filter((x) => x.id && !x.ruta);
+        if (proximoPaseo > 9 && libres.length && !equipo.some((x) => x.ruta))
+          levanta(libres[Math.floor(Math.random() * libres.length)]);
+        proximoPaseo = t + 10 + Math.random() * 14;
+      }
+      for (const g of gestos) {
+        if (g.t <= 0) continue;
+        g.t -= dt;
+        const k = Math.min(1, g.t / 1.7);
+        g.m.visible = g.t > 0 && g.t < 1.7;
+        g.m.position.y = g.y + (1 - k) * u * 16;
+        g.m.material.opacity = Math.min(1, k * 3);
+      }
+      // Luz ambiente: se acerca poco a poco a la de la hora
+      const v = calm ? 1 : Math.min(1, dt * 1.6);
+      const pulso = crisis ? (calm ? 0.6 : 0.6 + Math.sin(t * 3) * 0.3) : 0;
+      tono.copy(luzT[0]).lerp(ROJO, pulso);
+      base.key.color.lerp(tono, v);
+      tono.copy(luzT[1]).lerp(ROJO, pulso * 0.55);
+      base.hemi.color.lerp(tono, v);
+      base.key.intensity += (luzT[2] - base.key.intensity) * v;
+      base.hemi.intensity += (ambienteT * (crisis ? 0.75 : 1) - base.hemi.intensity) * v;
+      if (!calm && polvo.visible) {
+        const a = motas.attributes.position;
+        for (let i = 0; i < NM; i++) {
+          a.array[i * 3] += Math.sin(t * 0.3 + i) * dt * 0.08;
+          a.array[i * 3 + 1] += dt * (0.04 + (i % 5) * 0.012);
+          if (a.array[i * 3 + 1] > 4.2) a.array[i * 3 + 1] = 0.4;
+        }
+        a.needsUpdate = true;
+      }
       if (quienVisita) {
         const f = calm ? 0 : Math.floor(t * 1.6) % 2;
         visita.show(quienVisita + f, () => Dibujos.pie(Dibujos.W[quienVisita], f));

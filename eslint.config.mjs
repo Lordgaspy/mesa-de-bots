@@ -13,6 +13,7 @@ const COMPARTIDOS = [
   'iniciaEmpresa',
   'creaSala',
   'creaEjemplo',
+  'Automatico',
   'Motor',
 ];
 const DATOS = [

@@ -19,6 +19,7 @@ const COMUNES = [
   'js/empresa/datos',
   'js/empresa/motor',
   'js/empresa/ejemplos',
+  'js/empresa/automatico',
   'js/empresa/sala',
   'js/empresa/juego',
 ];
