@@ -92,19 +92,21 @@ const Motor = (() => {
 
   const limiteCuentas = (e, p) => (p.area === 'operaciones' ? 5 : 2);
   const cuentasDe = (e, gestor) => e.cuentas.filter((c) => c.gestor === gestor);
+  // Cuánto pesa el talento frente al azar. Es el mando principal de la dificultad
+  const DESTREZA = 0.5;
   function acierto(e, p) {
     const base = PERSONAS[p.id].acierto + 0.03 * e.mejoras.curso + 0.015 * p.nivel + (p.area ? 0.03 : 0);
-    return 0.4 + (base - 0.4) * Math.min(1, p.animo / 55); // cansado, acierta como al azar
+    return 0.4 + (base - 0.4) * DESTREZA * Math.min(1, p.animo / 55); // cansado, acierta como al azar
   }
   const aciertoTorre = (e) =>
     entre(
-      0.58 +
-        0.045 * e.departamentos.trading.nivel +
+      0.5 +
+        0.025 * e.departamentos.trading.nivel +
         (e.tecnologias.includes('predictor') ? 0.05 : 0) +
         0.004 * numBots(e) -
         0.25 * exceso(e, 'trading'),
       0.35,
-      0.92,
+      0.7,
     );
   // Comisión más deslizamiento: lo que se pierde en cada operación
   function costeOperar(e, c) {
@@ -124,6 +126,8 @@ const Motor = (() => {
     return !(regla === 'sincripto' && id === 'BTC') && !(regla === 'sinpetroleo' && id === 'PET');
   };
 
+  // Cada auditoría limpia sube el listón de la siguiente
+  const diasExigidos = (e) => Math.min(8, 5 + e.auditoria.limpias);
   // Lo que mira la auditoría. Se puede consultar en cualquier momento
   function revision(e) {
     const a = e.auditoria;
@@ -140,8 +144,8 @@ const Motor = (() => {
       {
         id: 'liquidez',
         nombre: 'Dinero en caja',
-        ok: e.caja - e.deuda >= 5 * gastos(e),
-        texto: `Necesitas 5 días de gastos: ${euros(5 * gastos(e))}`,
+        ok: e.caja - e.deuda >= diasExigidos(e) * gastos(e),
+        texto: `Necesitas ${diasExigidos(e)} días de gastos: ${euros(diasExigidos(e) * gastos(e))}`,
       },
       {
         id: 'perfiles',
@@ -432,10 +436,11 @@ const Motor = (() => {
         : cortos
           ? Math.abs(e.mercados[id].deriva)
           : e.mercados[id].deriva;
-    const mejor = puede.reduce((a, b) => (fuerza(b) > fuerza(a) ? b : a));
+    // Acertar es entrar en uno que va a favor, no adivinar siempre el mejor de todos
+    const aFavor = puede.filter((x) => fuerza(x) > 0);
     // Con prisa se decide peor: ir a lo atrevido también cuesta acierto
     const bien = azar() < p + [0.02, 0, -0.14][c.riesgo];
-    const id = bien ? (fuerza(mejor) > 0 ? mejor : '') : elige(azar, [...puede, '']);
+    const id = bien ? (aFavor.length ? elige(azar, aFavor) : '') : elige(azar, [...puede, '']);
     const lado = bien && cortos && id && e.mercados[id].deriva < 0 ? -1 : 1;
     for (const x in c.posiciones) if (x !== id || c.posiciones[x].lado !== lado) cierra(e, c, x);
     if (id && !c.posiciones[id]) abre(e, c, id, valor(e, c) * PARTE[e.fase][c.riesgo], lado);
@@ -508,7 +513,7 @@ const Motor = (() => {
     const rumor = e.fase >= 3 && azar() < 0.35;
     const real = rumor || azar() < 0.78 ? sentido : -sentido;
     e.noticiasUsadas.push(k);
-    m.deriva = MERCADOS[mercado].vol * 0.33 * real;
+    m.deriva = MERCADOS[mercado].vol * 0.17 * real;
     m.quedan = 110;
     m.precio *= 1 + MERCADOS[mercado].vol * (mercado === 'PET' ? 9 : 3) * real;
     pronostica(e, mercado, azar);
@@ -684,7 +689,7 @@ const Motor = (() => {
     c.techo = Math.max(c.techo, v - exito);
     const parada = !c.operaciones && !Object.keys(c.posiciones).length;
     // Si la lleva otro y no encontró dónde entrar, el cliente lo entiende
-    let d = parada ? (c.gestor === 'tu' ? -6 : 0) : p <= -f.max ? -18 : p < -0.05 ? -5 : p >= f.min ? 12 : 4;
+    let d = parada ? (c.gestor === 'tu' ? -6 : 0) : p <= -f.max ? -20 : p < -0.05 ? -6 : p >= f.min ? 10 : 2;
     if (d < 0 && e.tecnologias.includes('asistente')) d /= 2;
     if (jefe(e, 'clientes')) d += 2;
     if (e.fase === 5)
@@ -758,7 +763,11 @@ const Motor = (() => {
       c.confianza = entre(c.confianza - 15, 0, 100);
       e.reputacion = entre(e.reputacion - 4, 0, 100);
       res = { ok: false, r, dinero: -f.penaliza };
-    } else res = { ok: null, r, dinero: 0 };
+    } else {
+      // Ni pierde ni cumple: no hay multa, pero el fondo se impacienta
+      c.confianza = entre(c.confianza - 8, 0, 100);
+      res = { ok: null, r, dinero: 0 };
+    }
     k.quedan = f.plazo;
     k.inicio = valor(e, c);
     return res;
@@ -776,7 +785,7 @@ const Motor = (() => {
     const a = e.auditoria;
     if (fallos) a.sucias++;
     else a.limpias++;
-    e.reputacion = entre(e.reputacion + (fallos ? -7 * fallos : 12), 0, 100);
+    e.reputacion = entre(e.reputacion + (fallos ? -9 * fallos : 10), 0, 100);
     e.expediente = 0;
     Object.assign(a, {
       excesos: 0,
@@ -805,7 +814,7 @@ const Motor = (() => {
     e.caja -= gasto;
     const auditoria = e.fase >= 3 && e.dia >= e.auditoria.dia ? audita(e) : null;
     if (e.fase >= 3 && e.cuentas.length)
-      e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 55) / 12, 0, 100);
+      e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 70) / 12, 0, 100);
     if (e.departamentos)
       e.investigacion += Math.round(
         15 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),

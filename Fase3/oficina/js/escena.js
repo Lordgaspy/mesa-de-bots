@@ -34,7 +34,8 @@ const oficina = (s) => {
       }
     }
   });
-  const suelo = new T.MeshLambertMaterial({ map: parque });
+  // Barniz: el parqué refleja un poco las lámparas
+  const suelo = new T.MeshPhongMaterial({ map: parque, specular: '#6b5140', shininess: 46 });
   box(12, 0.2, 10, suelo, 0, -0.2, 0);
   box(12.3, 0.4, 10.3, '#231c22', 0, -0.6, 0);
 
@@ -161,6 +162,14 @@ const oficina = (s) => {
     heroe: [2.3, 0, -2.05],
     puestos: sitios.map(([x, z]) => [x + 0.05, 0, z + 1.15]),
     visita: [0.4, 0, 3.4],
+    suelo: [5.6, 4.6],
+    paseos: [
+      [4.7, 2.6],
+      [-2, 3.4],
+      [1.6, 3.2],
+    ],
+    pasillo: (z) => (z < 0 ? -1.35 : 2.2),
+    sitioBots: [5.1, 1.6, -3.9],
     gato: [-4.4, 1.05, 2.9],
     cajas: [
       [-0.2, 3.2, 1, 0.8, 0.2],

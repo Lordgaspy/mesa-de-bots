@@ -161,7 +161,7 @@ const Escena = {
     );
     const mF = sh(
       { t: { value: null }, b: { value: null }, b2: { value: null }, k: { value: 1 } },
-      'uniform sampler2D b;uniform sampler2D b2;uniform float k;void main(){vec3 c=texture2D(t,v).rgb+texture2D(b,v).rgb*.4+texture2D(b2,v).rgb*.45;c=mix(c,1.-exp(-c*1.25),.6);vec2 p=v-.5;c*=(1.-dot(p,p)*.75)*k;c=mix(12.92*c,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(vec3(.0031308),c));gl_FragColor=vec4(c,1.);}',
+      'uniform sampler2D b;uniform sampler2D b2;uniform float k;void main(){vec3 c=texture2D(t,v).rgb+texture2D(b,v).rgb*.4+texture2D(b2,v).rgb*.45;c=mix(c,1.-exp(-c*1.25),.6);float l=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(l),c,1.12),0.);c*=mix(vec3(.93,.97,1.1),vec3(1.05,1.,.94),smoothstep(0.,.45,l));vec2 p=v-.5;c*=(1.-dot(p,p)*.75)*k;c=mix(12.92*c,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(vec3(.0031308),c));gl_FragColor=vec4(c,1.);}',
     );
     let type = T.HalfFloatType;
     {
@@ -353,6 +353,32 @@ const Escena = {
       sc.add(l);
       return l;
     };
+    // Mancha suave de contacto: los muebles y las personas dejan de flotar
+    let texMancha;
+    const mancha = (w, d, x, y, z, p = sc, fuerza = 0.55) => {
+      texMancha ??= tex(64, 64, (g) => {
+        const r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+        r.addColorStop(0, 'rgba(0,0,0,1)');
+        r.addColorStop(0.55, 'rgba(0,0,0,.55)');
+        r.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = r;
+        g.fillRect(0, 0, 64, 64);
+      });
+      const m = new T.Mesh(
+        new T.PlaneGeometry(w, d),
+        new T.MeshBasicMaterial({
+          map: texMancha,
+          color: 0,
+          transparent: true,
+          opacity: fuerza,
+          depthWrite: false,
+        }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, y + 0.035, z);
+      p.add(m);
+      return m;
+    };
     const sombras = () => {
       R.shadowMap.needsUpdate = true;
     };
@@ -391,6 +417,7 @@ const Escena = {
       luces,
       luz,
       sombras,
+      mancha,
       curva,
       libera,
       puntos,

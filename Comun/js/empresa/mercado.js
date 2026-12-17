@@ -128,7 +128,7 @@ const FuenteSimulada = {
       if (bolsa && azar() < 0.6) sentido = -Math.sign(bolsa);
       if (crisis) sentido = 1;
     } else if (crisis && azar() < 0.7) sentido = -1;
-    m.deriva = vol * 0.15 * sentido * (crisis ? 1.6 : 1);
+    m.deriva = vol * 0.09 * sentido * (crisis ? 1.6 : 1);
     m.ancla = m.precio;
     m.quedan = 240 + Math.floor(azar() * 300);
   },

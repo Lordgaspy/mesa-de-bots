@@ -38,7 +38,7 @@ const plantaCorporativa = (s) => {
     g.fillRect(0, 470, 1024, 96);
     g.fillRect(360, 470, 90, 370);
   });
-  box(15, 0.2, 12, new T.MeshLambertMaterial({ map: moqueta }), 0, -0.2, 0);
+  box(15, 0.2, 12, new T.MeshPhongMaterial({ map: moqueta, specular: '#2e3242', shininess: 26 }), 0, -0.2, 0);
   box(15.4, 0.5, 12.4, '#231c22', 0, -0.7, 0);
 
   // Muros de cristal a los dos lados: el distrito financiero
@@ -136,13 +136,13 @@ const plantaCorporativa = (s) => {
 
   // Puestos de la planta abierta
   const sitios = [
-    [-2.1, -4.3],
-    [0.1, -4.3],
-    [2.4, -4.3],
-    [-1.6, -0.9],
-    [0.8, -0.9],
-    [3.2, -0.9],
-    [5.6, -0.9],
+    [-1.7, -4.3],
+    [1.7, -4.3],
+    [-5.1, -0.9],
+    [-1.7, -0.9],
+    [1.7, -0.9],
+    [5, -0.9],
+    [-4.6, 3],
   ];
   const mesas = sitios.map(([x, z], i) =>
     mesa(x, z, 0.72, {
@@ -171,7 +171,7 @@ const plantaCorporativa = (s) => {
     box(1.1, 0.06, 0.1, lit('#ffdf9e', 4), -1.5 + i * 1.5, 2.75, 0, lujo).castShadow = false;
     cyl(0.015, 0.015, 1.3, '#1d1216', -1.5 + i * 1.5, 2.8, 0, lujo);
   }
-  const pizarra = grp(-3.2, 0, 4.2);
+  const pizarra = grp(-1.9, 0, 4.9);
   pizarra.rotation.y = 0.5;
   for (const x of [-1, 1]) box(0.07, 2.3, 0.07, '#39363f', x, 0, 0, pizarra);
   rb(2.3, 1.45, 0.07, 0.02, '#c79a6c', 0, 0.85, 0, pizarra);
@@ -198,7 +198,7 @@ const plantaCorporativa = (s) => {
     [1, 0.9],
     [5, 0.9],
   ]) {
-    box(1.7, 0.06, 0.2, lit('#ffe6bd', 3.2), x, 4.3, z).castShadow = false;
+    box(1.7, 0.06, 0.2, lit('#ffe6bd', 1.9), x, 4.3, z).castShadow = false;
     for (const k of [-0.7, 0.7]) cyl(0.01, 0.01, 0.9, '#1d1216', x + k, 4.35, z);
   }
   ball(0.12, lit('#ffdf9e', 5), 4.6, 1.75, -4.9).castShadow = false;
@@ -212,7 +212,15 @@ const plantaCorporativa = (s) => {
     tamano: 0.039,
     heroe: [5.65, 0, -3.65],
     puestos: sitios.map(([x, z]) => [x + 0.05, 0, z + 1]),
-    visita: [-1.9, 0, 2.2],
+    visita: [-1.2, 0, 2.4],
+    suelo: [7, 5.6],
+    paseos: [
+      [-2.4, 2],
+      [3.4, 1.4],
+      [0.4, 1.4],
+    ],
+    pasillo: (z) => (z < -1 ? -2.5 : z < 2 ? 1.2 : 4.6),
+    sitioBots: [-5.6, 1, -3.4],
     gato: [1.2, 1.03, 3.8],
     cajas: [
       [-3.6, 2, 1, 0.8, 0.2],
@@ -220,7 +228,7 @@ const plantaCorporativa = (s) => {
       [-3.5, 2.05, 0.7, 0.55, 0.5, 0.8],
     ],
     cerca: { x: 4, y: 2, z: -3.6, zoom: 0.5 },
-    camara: { ancho: 9.7, y: 1.9, yMovil: 2.9, z: 0 },
+    camara: { ancho: 9.2, y: 1.9, yMovil: 2.9, z: 0 },
     dia: 1.05,
     noche: 0.62,
     zonas: {

@@ -2,6 +2,7 @@
 const { Jugador, Motor } = require('../pruebas/jugador.js');
 const C = Motor.consulta;
 const partidas = Number(process.argv[2]) || 20;
+const soloEstilo = process.argv[3]; // por ejemplo: listo
 const media = (l, f) => l.reduce((s, x) => s + f(x), 0) / (l.length || 1);
 
 for (const [estilo, socio] of [
@@ -11,6 +12,7 @@ for (const [estilo, socio] of [
   ['temerario', 'sara'],
   ['dejado', 'sara'],
 ]) {
+  if (soloEstilo && estilo !== soloEstilo) continue;
   const filas = { 2: [], 3: [], 4: [], 5: [] };
   for (let i = 0; i < partidas; i++) {
     let j = new Jugador(Motor.nueva({ socio, dinero: 1000, nota: 7 }, 1000 + i), estilo);
