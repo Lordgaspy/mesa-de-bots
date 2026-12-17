@@ -322,6 +322,7 @@ const torre = (s) => {
     puestos: [],
     visita: [2.6, 4 * ALTO, 0.4],
     sinPolvo: true,
+    alturaAlarma: 7,
     gato: [-3, 5 * ALTO + 0.4, 0.75],
     cerca: { x: 0, y: 5 * ALTO + 0.8, z: 0, zoom: 0.5 },
     cajas: [],

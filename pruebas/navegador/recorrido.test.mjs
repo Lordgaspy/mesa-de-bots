@@ -274,7 +274,8 @@ test('«Ver solo» hace avanzar los días sin tocar nada', { timeout: 120000 }, 
     await responde(juego, pagina);
   }
   assert.ok((await partidaGuardada()).empresa.dia >= 2, 'ha pasado al menos un día');
-  await juego.locator('#solo').click();
+  // Puede haber un dilema abierto justo ahora: se pulsa sin esperar a que se cierre
+  await juego.locator('#solo').dispatchEvent('click');
   assert.equal(await juego.locator('#solo').getAttribute('aria-pressed'), 'false');
   assert.deepEqual(errores, []);
   await contexto.close();

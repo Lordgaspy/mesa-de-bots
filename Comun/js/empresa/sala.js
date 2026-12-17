@@ -447,6 +447,7 @@ function montaSala(decora) {
   let ambienteT = 0.65;
   let crisis = false;
   const ROJO = new T.Color('#ff3b2e');
+  const alarma = esc.luz('#ff2a1e', 0, 14, 0, d.alturaAlarma || 3.6, 0.6);
   const tono = new T.Color();
   const antes = {};
   let celebra = 0;
@@ -622,6 +623,7 @@ function montaSala(decora) {
       // Luz ambiente: se acerca poco a poco a la de la hora
       const v = calm ? 1 : Math.min(1, dt * 1.6);
       const pulso = crisis ? (calm ? 0.6 : 0.6 + Math.sin(t * 3) * 0.3) : 0;
+      alarma.intensity += (pulso * 9 - alarma.intensity) * v;
       tono.copy(luzT[0]).lerp(ROJO, pulso);
       base.key.color.lerp(tono, v);
       tono.copy(luzT[1]).lerp(ROJO, pulso * 0.55);
