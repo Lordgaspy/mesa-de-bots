@@ -301,3 +301,57 @@ summary {
   font-weight: 700;
   color: var(--sun);
 }
+
+.taller label {
+  display: block;
+  margin: 8px 0;
+}
+.taller h3 {
+  margin: 14px 0 4px;
+}
+.taller input,
+.taller select {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  background: #463939;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.taller .unidad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.taller .unidad input {
+  min-width: 0;
+}
+.taller .act.tres {
+  grid-template-columns: repeat(3, 1fr);
+}
+.taller .grafico {
+  margin-top: 12px;
+}
+.taller table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.taller th,
+.taller td {
+  padding: 6px 4px;
+  text-align: right;
+  border-top: 1px solid #463939;
+}
+.taller th:first-child {
+  text-align: left;
+}
+
+.taller {
+  white-space: normal;
+}

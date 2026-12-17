@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const { cargar } = require('./cargar.js');
 
 const { Motor, Automatico, creaEjemplo, EVENTOS } = cargar(
-  ['mercado', 'datos', 'motor', 'ejemplos', 'automatico'].map((x) => `Comun/js/empresa/${x}.js`),
+  ['mercado', 'datos', 'historias', 'taller', 'motor', 'ejemplos', 'automatico'].map(
+    (x) => `Comun/js/empresa/${x}.js`,
+  ),
   ['Motor', 'Automatico', 'creaEjemplo', 'EVENTOS'],
 );
 const C = Motor.consulta;

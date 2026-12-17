@@ -16,6 +16,7 @@ function creaEjemplo(fase, semilla = 2026) {
 
   // Garaje, segundo día: dos clientes y Sara con una cuenta
   e.visita = null;
+  e.estilo = 'prudente';
   firma('carmen', 64, 'sara');
   firma('hugo', 52);
   Object.assign(e, { experiencia: 180, caja: 420 });

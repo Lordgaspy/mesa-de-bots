@@ -115,7 +115,8 @@ const Motor = (() => {
       0.0015 *
       0.5 ** e.mejoras.tarifa *
       (bot && persona(e, 'leo') ? 0.5 : 1) *
-      (bot && e.compras.refrigera ? 0.5 : 1);
+      (bot && e.compras.refrigera ? 0.5 : 1) *
+      (bot ? (ESTILOS[e.estilo]?.bots ?? 1) : 1);
     let desliza =
       0.0008 * (e.compras.fibra ? 0.45 : 1) * (e.compras.servidor ? 0.5 : 1) * (conRol(e, 'quant') ? 0.5 : 1);
     if (e.fase === 5) desliza *= 0.6 + exceso(e, 'servidores') * 2;
@@ -236,7 +237,25 @@ const Motor = (() => {
     sueldo,
     libre: false,
     queja: false,
+    vinculo: 50, // cómo se lleva contigo, de 0 a 100
+    dias: 0,
   });
+
+  // Campos que se añadieron después de la primera versión: una partida guardada antes también los recibe
+  function completa(e) {
+    e.estilo ??= '';
+    e.memoria ??= []; // consecuencias pendientes: { dia, evento, persona }
+    e.marcas ??= {}; // lo que ha pasado y no se olvida
+    e.rival ??= { fuerza: 30, robados: 0 };
+    e.indultos ??= 0;
+    e.proximaHistoria ??= 0;
+    e.taller ??= []; // bots inventados por el jugador
+    for (const p of e.equipo) {
+      p.vinculo ??= 50;
+      p.dias ??= 0;
+    }
+    return e;
+  }
 
   // previa: lo que llega de la habitación (puede faltar)
   function nueva(previa = {}, semilla = 1) {
@@ -296,6 +315,7 @@ const Motor = (() => {
       vistas: {}, // introducciones ya vistas, por fase
       diario: [],
     };
+    completa(e);
     const azar = azarDe(e);
     e.mercados = FuenteSimulada.crea(azar, mercadosDeFase(2));
     for (const id in e.mercados) pronostica(e, id, azar);
@@ -321,7 +341,7 @@ const Motor = (() => {
 
   // ---------- Contexto de una acción: estado copiado, azar y avisos ----------
   function contexto(estado) {
-    const e = structuredClone(estado);
+    const e = completa(structuredClone(estado));
     const eventos = [];
     const di = (tipo, texto, datos) => {
       eventos.push({ tipo, texto, ...datos });
@@ -355,7 +375,7 @@ const Motor = (() => {
     if (dinero < 1 || !abierto(e, id) || e.apagon > e.minuto || (p && p.lado !== lado)) return false;
     const neto = dinero * (1 - costeOperar(e, c));
     c.efectivo -= dinero;
-    const q = p || { lado, unidades: 0, entrada: 0, pagado: 0 };
+    const q = p || { lado, unidades: 0, entrada: 0, pagado: 0, desde: e.minuto };
     q.unidades += neto / e.mercados[id].precio;
     q.entrada += neto;
     q.pagado += dinero;
@@ -413,8 +433,19 @@ const Motor = (() => {
     for (const id in c.posiciones) if (id !== b.mercado) cierra(e, c, id);
     if (!abierto(e, b.mercado) || !permitido(c, b.mercado)) return;
     const m = e.mercados[b.mercado];
-    const opina = ESTRATEGIAS[b.estrategia](m.historial, MERCADOS[b.mercado].vol);
-    const dentro = !!c.posiciones[b.mercado];
+    const p = c.posiciones[b.mercado];
+    const dentro = !!p;
+    const propia = b.estrategia.startsWith('propia') && e.taller[Number(b.estrategia.slice(6)) - 1];
+    if (!propia && !ESTRATEGIAS[b.estrategia]) return;
+    // Los bots del jugador miran el mercado cada cinco minutos, como en su prueba
+    if (propia && e.minuto % 5) return;
+    const opina = propia
+      ? Taller.opina(
+          propia,
+          m.historial,
+          p && { entrada: p.entrada / p.unidades, minutos: e.minuto - (p.desde ?? e.minuto) },
+        )
+      : ESTRATEGIAS[b.estrategia](m.historial, MERCADOS[b.mercado].vol);
     // Afinado, descarta parte de las compras contra la tendencia
     if (opina === 1 && !dentro && !(m.deriva < 0 && azar() < 0.25 * e.mejoras.algoritmo))
       abre(e, c, b.mercado, valor(e, c) * PARTE[e.fase][c.riesgo]);
@@ -543,6 +574,7 @@ const Motor = (() => {
   const importe = (e, x) => x * ESCALA[e.fase];
   function eventoPosible(e, id) {
     const v = EVENTOS[id];
+    if (v.oculto) return false;
     if (!v.fases.includes(e.fase) || (v.unico && e.eventosVistos.includes(id))) return false;
     if (v.pide === 'socio' && !socio(e)) return false;
     return !(v.evita && e.compras[v.evita]) && (!v.titulo.includes('{peor}') || e.cuentas.length > 0);
@@ -568,9 +600,10 @@ const Motor = (() => {
     }
     e.cola.push({ tipo: 'dilema', evento: id, cuenta: peorCuenta(e)?.id || '' });
   }
-  function aplicaEfecto(e, ef, azar) {
-    const peor = peorCuenta(e);
+  function aplicaEfecto(e, ef, azar, q = {}) {
+    const peor = cuentaDe(e, q.cuenta) || peorCuenta(e);
     const s = socio(e);
+    const quien = persona(e, q.persona);
     const anima = (p, x) => (p.animo = entre(p.animo + x, 0, 100));
     const reglas = {
       caja: (x) => (e.caja += importe(e, x)),
@@ -587,18 +620,45 @@ const Motor = (() => {
       investigacion: (x) => (e.investigacion += x),
       auditoriaEn: (x) => (e.auditoria.dia = Math.max(e.dia, e.auditoria.dia + x)),
       fondoNuevo: () => llegaFondo(e, azar),
+      // Historias
+      estilo: (x) => (e.estilo = x),
+      experiencia: (x) => (e.experiencia += x),
+      marca: (x) => (e.marcas[x] = true),
+      limpia: () => (e.expediente = 0),
+      indulto: (x) => (e.indultos += x),
+      rival: (x) => (e.rival.fuerza = entre(e.rival.fuerza + x, 0, 100)),
+      vende: () => (e.final = 'vendida'),
+      fijaPeor: (x) => peor && (peor.fija = Math.round(peor.fija * x)),
+      pierdePeor: () => {
+        if (!peor) return;
+        e.cuentas = e.cuentas.filter((c) => c !== peor);
+        e.perdidos++;
+        e.rival.robados++;
+      },
+      vinculo: (x) => quien && (quien.vinculo = entre(quien.vinculo + x, 0, 100)),
+      animoDe: (x) => quien && anima(quien, x),
+      nivel: (x) => quien && (quien.nivel = Math.min(12, quien.nivel + x)),
+      sueldoDe: (x) => quien && (quien.sueldo += Math.round(importe(e, x) / (e.fase >= 4 ? 2 : 1))),
+      libreHoy: () => quien && (quien.libre = true),
+      fuera: () => quien && despide(e, quien.id),
     };
     for (const k in ef) reglas[k](ef[k]);
   }
-  function resuelve(e, opcion, azar) {
+  function resuelve(e, opcion, azar, q = {}) {
+    if (opcion.luego) recuerda(e, opcion.luego.evento, opcion.luego.dias, q.persona);
     if (!opcion.azar) {
-      aplicaEfecto(e, opcion.ef, azar);
+      aplicaEfecto(e, opcion.ef, azar, q);
       return '';
     }
     const a = opcion.azar;
-    const p = a.p === 'animoSocio' ? entre((socio(e)?.animo ?? 0) / 90, 0.1, 0.95) : a.p;
+    const p =
+      {
+        animoSocio: entre((socio(e)?.animo ?? 0) / 90, 0.1, 0.95),
+        vinculo: entre((persona(e, q.persona)?.vinculo ?? 0) / 85, 0.1, 0.95),
+        reputacion: entre(e.reputacion / 90, 0.1, 0.95),
+      }[a.p] ?? a.p;
     const bien = azar() < p;
-    aplicaEfecto(e, bien ? a.si : a.no, azar);
+    aplicaEfecto(e, bien ? a.si : a.no, azar, q);
     return bien ? a.txtSi : a.txtNo;
   }
   function despide(e, id) {
@@ -613,12 +673,71 @@ const Motor = (() => {
         .replace('{peor}', ficha(q.cuenta)?.nombre || 'Un cliente')
         .replace('{socio}', socio(e) ? PERSONAS[socio(e).id].nombre : 'tu socio')
         .replace('{caja}', euros(Math.abs(importe(e, ef.caja || 0))))
-        .replace('{sueldo}', euros(importe(e, ef.sueldoSocio || 0)));
+        .replace(
+          '{sueldo}',
+          euros(
+            ef.sueldoDe ? importe(e, ef.sueldoDe) / (e.fase >= 4 ? 2 : 1) : importe(e, ef.sueldoSocio || 0),
+          ),
+        );
     return {
       titulo: pon(v.titulo),
       texto: pon(v.texto),
-      opciones: v.opciones.map((o) => [pon(o.t), pon(o.d, o.ef)]),
+      opciones: v.opciones.map((o) => [pon(o.t), pon(o.d, o.ef || o.azar?.si)]),
     };
+  }
+
+  // ---------- Historias: memoria, personas y rival ----------
+  function recuerda(e, evento, dias, quien = '') {
+    e.memoria.push({ dia: e.dia + dias, evento, persona: quien });
+  }
+  // Saca la primera consecuencia que toque hoy, si todavía tiene sentido
+  function cuentaHistoria(e) {
+    if (!e.estilo) {
+      e.cola.push({ tipo: 'dilema', evento: 'estilo', cuenta: '' });
+      return;
+    }
+    const i = e.memoria.findIndex((x) => x.dia <= e.dia);
+    if (i < 0 || e.minuto < e.proximaHistoria) return;
+    const [x] = e.memoria.splice(i, 1);
+    const v = EVENTOS[x.evento];
+    const quien = v.quien || x.persona || '';
+    if (v.quien && !persona(e, v.quien)) return; // ya no trabaja aquí
+    if (v.titulo.includes('{peor}') && !e.cuentas.length) return;
+    e.proximaHistoria = e.minuto + 200;
+    e.cola.push({ tipo: 'dilema', evento: x.evento, cuenta: peorCuenta(e)?.id || '', persona: quien });
+  }
+  // Cada mañana: alguien puede empezar su historia, y el rival mueve ficha
+  function amaneceHistoria(e, azar, rendimiento) {
+    for (const p of e.equipo) p.dias++;
+    const nuevos = e.equipo.filter((p) => ARCOS[p.id] && p.dias >= 2 && !e.marcas[`arco_${p.id}`]);
+    const enCurso = e.memoria.some((x) => EVENTOS[x.evento].quien);
+    if (nuevos.length && !enCurso && azar() < 0.6) {
+      const p = elige(azar, nuevos);
+      e.marcas[`arco_${p.id}`] = true;
+      recuerda(e, ARCOS[p.id], 0, p.id);
+    }
+    if (e.fase < 3 || e.marcas.rivalComprada || e.marcas.rivalCerrada) return;
+    const r = e.rival;
+    if (!e.marcas.rivalLlega) {
+      e.marcas.rivalLlega = true;
+      return recuerda(e, 'rivalLlega', 0);
+    }
+    // Crece cuando tú flojeas y se apaga cuando la gente habla bien de ti
+    r.fuerza = entre(r.fuerza + (rendimiento < 0 ? 4 : 0) + (60 - e.reputacion) / 12, 0, 100);
+    if (e.memoria.some((x) => x.evento.startsWith('rival'))) return;
+    const una = (id, si) => {
+      if (!si || e.marcas[id]) return false;
+      e.marcas[id] = true;
+      recuerda(e, id, 0);
+      return true;
+    };
+    if (e.fase === 5 && una('rivalOferta', r.fuerza >= 60)) return;
+    if (e.fase === 5 && una('rivalVenta', r.fuerza <= 22)) return;
+    if (e.fase === 4 && una('rivalPacto', e.dia % 3 === 0)) return;
+    if (una(`rivalRumor`, r.fuerza >= 35 && azar() < 0.3)) return;
+    const debil = peorCuenta(e);
+    if (debil && debil.confianza < 55 && !e.marcas.pacto && azar() < 0.1 + r.fuerza / 250)
+      recuerda(e, 'rivalCliente', 0);
   }
 
   // ---------- Un minuto de juego ----------
@@ -649,11 +768,15 @@ const Motor = (() => {
       e.vistos.push(e.visita.id);
       e.visita = null;
     }
+    if (m > 535 && m < 1080 && !e.cola.length) cuentaHistoria(e);
     if (e.minuto >= e.proximoEvento && m > 560 && m < 1100 && !e.cola.length) lanzaEvento(e, azar, di);
   }
   function cansaEquipo(e, di) {
     const alivio =
-      (e.compras.calor ? 0.75 : 1) * (e.muebles.cafe ? 0.85 : 1) * (e.compras.descanso ? 0.7 : 1);
+      (e.compras.calor ? 0.75 : 1) *
+      (e.muebles.cafe ? 0.85 : 1) *
+      (e.compras.descanso ? 0.7 : 1) *
+      (ESTILOS[e.estilo]?.cansancio ?? 1);
     for (const p of e.equipo) {
       if (p.libre) continue;
       const n = cuentasDe(e, p.id).length;
@@ -683,13 +806,15 @@ const Motor = (() => {
     const r = v / c.base - 1;
     const p = r * 100;
     // Solo se cobra por superar el máximo anterior: no se cobra dos veces la misma subida
-    const exito = c.exito * Math.max(0, v - c.techo);
+    const estilo = ESTILOS[e.estilo] || { enfado: 1, exito: 1 };
+    const exito = c.exito * estilo.exito * Math.max(0, v - c.techo);
     const fija = p <= -f.max ? 0 : c.fija;
     retira(e, c, exito);
     c.techo = Math.max(c.techo, v - exito);
     const parada = !c.operaciones && !Object.keys(c.posiciones).length;
     // Si la lleva otro y no encontró dónde entrar, el cliente lo entiende
     let d = parada ? (c.gestor === 'tu' ? -6 : 0) : p <= -f.max ? -20 : p < -0.05 ? -6 : p >= f.min ? 10 : 2;
+    if (d < 0) d *= estilo.enfado;
     if (d < 0 && e.tecnologias.includes('asistente')) d /= 2;
     if (jefe(e, 'clientes')) d += 2;
     if (e.fase === 5)
@@ -779,6 +904,11 @@ const Motor = (() => {
       const salva = puntos.find((p) => !p.ok && p.id !== 'legalidad');
       if (salva) Object.assign(salva, { ok: true, texto: salva.texto + '. Riesgos lo justificó a tiempo' });
     }
+    if (e.indultos && puntos.some((p) => !p.ok)) {
+      e.indultos--;
+      for (const p of puntos)
+        if (!p.ok) Object.assign(p, { ok: true, texto: `${p.texto}. Omar lo paró a tiempo` });
+    }
     const fallos = puntos.filter((p) => !p.ok).length;
     const multa = Math.round(fallos * gastos(e) * 1.2 * (1 + e.expediente * 0.5));
     e.caja -= multa;
@@ -862,6 +992,8 @@ const Motor = (() => {
       });
     do pasaMinuto(ctx, true);
     while (minuto(e) !== APERTURA);
+    const ayer = e.historico[e.historico.length - 1];
+    const anterior = e.historico[e.historico.length - 2];
     e.dia++;
     e.momento = 'abierto';
     e.noticia = null;
@@ -872,6 +1004,7 @@ const Motor = (() => {
       p.libre = p.queja = false;
       if (p.id === 'nora') p.nivel = Math.min(12, p.nivel + 1);
     }
+    amaneceHistoria(e, azar, ayer && anterior ? ayer.tuyo - anterior.tuyo : 0);
     if (e.crisis && --e.crisis.quedan <= 0) {
       e.crisis = null;
       e.crisisSuperadas++;
@@ -1042,7 +1175,7 @@ const Motor = (() => {
       }
     } else if (q.tipo === 'dilema') {
       const t = textoDilema(e, q);
-      const txt = resuelve(e, EVENTOS[q.evento].opciones[i], azar);
+      const txt = resuelve(e, EVENTOS[q.evento].opciones[i], azar, q);
       di('op', `${t.titulo}: ${t.opciones[i][0].toLowerCase()}. ${txt}`.trim(), { resultado: txt });
     }
     return '';
@@ -1101,8 +1234,17 @@ const Motor = (() => {
     bot({ e }, { indice, mercado, estrategia }) {
       const b = e.bots[indice];
       if (mercado && e.mercados[mercado]) b.mercado = mercado;
-      if (estrategia && ESTRATEGIAS[estrategia]) b.estrategia = estrategia;
+      const propia = /^propia[1-3]$/.test(estrategia) && e.taller[Number(estrategia.slice(6)) - 1];
+      if (estrategia && (ESTRATEGIAS[estrategia] || propia)) b.estrategia = estrategia;
       e.decisiones++;
+    },
+    // Guarda un bot inventado por el jugador en uno de los tres huecos del taller
+    taller({ e, di }, { indice, regla }) {
+      if (!(indice >= 0 && indice < 3) || indice > e.taller.length)
+        return 'Solo caben tres bots en el taller.';
+      e.taller[indice] = Taller.limpia(regla);
+      e.decisiones++;
+      di('bien', `Bot «${e.taller[indice].nombre}» guardado en el taller.`);
     },
     mejorar({ e, di }, { id }) {
       const m = MEJORAS_XP[id];
@@ -1301,6 +1443,7 @@ const Motor = (() => {
   return {
     aplica,
     nueva,
+    completa,
     desdeGarajeAntiguo,
     cuentaNueva,
     personaNueva,

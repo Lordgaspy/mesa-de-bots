@@ -1,7 +1,7 @@
 // Jugador automático: sirve para medir el equilibrio y para probar que cada fase se puede terminar.
 const { cargar } = require('./cargar.js');
 
-const EMPRESA = ['Comun/js/empresa/mercado.js', 'Comun/js/empresa/datos.js', 'Comun/js/empresa/motor.js'];
+const EMPRESA = ['mercado', 'datos', 'historias', 'taller', 'motor'].map((x) => `Comun/js/empresa/${x}.js`);
 const juego = cargar(EMPRESA, [
   'Motor',
   'CLIENTES',
@@ -16,6 +16,10 @@ const juego = cargar(EMPRESA, [
   'NOTICIAS',
   'FuenteSimulada',
   'ficha',
+  'Taller',
+  'ARCOS',
+  'ESTILOS',
+  'epilogo',
 ]);
 const { Motor, MEJORAS_XP, COMPRAS, EVENTOS, TECNOLOGIAS, ficha } = juego;
 const C = Motor.consulta;
@@ -54,7 +58,9 @@ class Jugador {
       const mala = (x) =>
         (x.ef?.expediente ? 100 : 0) +
         (x.ef?.caja < 0 && C.diasDeCaja(e) < 4 ? 20 : 0) +
-        (x.ef?.apagon ? 5 : 0) -
+        (x.ef?.apagon ? 5 : 0) +
+        (x.ef?.vende || x.ef?.fuera ? 60 : 0) -
+        (x.ef?.vinculo || 0) / 4 -
         (x.ef?.reputacion || 0);
       opcion = mala(o[0]) <= mala(o[1]) ? 0 : 1;
     }
