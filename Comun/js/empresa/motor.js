@@ -768,7 +768,7 @@ const Motor = (() => {
       e.vistos.push(e.visita.id);
       e.visita = null;
     }
-    if (m > 535 && m < 1080 && !e.cola.length) cuentaHistoria(e);
+    if (m > 590 && m < 1080 && !e.cola.length) cuentaHistoria(e);
     if (e.minuto >= e.proximoEvento && m > 560 && m < 1100 && !e.cola.length) lanzaEvento(e, azar, di);
   }
   function cansaEquipo(e, di) {

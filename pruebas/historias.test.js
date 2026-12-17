@@ -46,7 +46,7 @@ test('una promesa vuelve a los pocos días', () => {
   assert.equal(e.memoria[0].evento, 'inspectorCobra');
   e.dia = e.memoria[0].dia;
   e.marcas.rivalLlega = true;
-  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 60 }).estado;
+  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
   assert.equal(e.cola[0].evento, 'inspectorCobra');
   assert.equal(e.memoria.length, 0);
 });
@@ -54,7 +54,7 @@ test('una promesa vuelve a los pocos días', () => {
 test('la historia de alguien que ya no está no ocurre', () => {
   let e = con(2, []);
   e.memoria.push({ dia: 1, evento: 'sara3', persona: 'sara' });
-  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 60 }).estado;
+  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
   assert.equal(e.cola.length, 0);
   assert.equal(e.memoria.length, 0);
 });
@@ -83,7 +83,7 @@ test('el trato cambia la relación y lo que pasa después', () => {
 test('cada estilo cambia las reglas, y se pregunta una sola vez', () => {
   let e = con();
   e.estilo = '';
-  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 60 }).estado;
+  e = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
   assert.equal(e.cola[0].evento, 'estilo');
   e = Motor.aplica(e, { tipo: 'responder', opcion: 1 }).estado;
   assert.equal(e.estilo, 'agresiva');

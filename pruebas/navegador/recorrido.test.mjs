@@ -97,7 +97,7 @@ async function entra(juego) {
   const seguir = juego.locator('#mgo');
   await ((await seguir.isVisible()) ? seguir : juego.locator('#mnew')).click();
   if (await juego.locator('#intro').isVisible()) await juego.locator('#iskip').click();
-  await juego.locator('#s0').click(); // en pausa: las visitas no interrumpen la prueba
+  await juego.locator('#s0').dispatchEvent('click'); // en pausa: las visitas no interrumpen la prueba
 }
 // Responde a todo lo que salga con la primera opción hasta que no quede ningún diálogo
 async function responde(juego, pagina) {
@@ -277,6 +277,34 @@ test('«Ver solo» hace avanzar los días sin tocar nada', { timeout: 120000 }, 
   // Puede haber un dilema abierto justo ahora: se pulsa sin esperar a que se cierre
   await juego.locator('#solo').dispatchEvent('click');
   assert.equal(await juego.locator('#solo').getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(errores, []);
+  await contexto.close();
+});
+
+test('Se puede inventar un bot, probarlo y usarlo', { timeout: 120000 }, async () => {
+  const { contexto, pagina, juego, marco, errores, partidaGuardada } = await abre('movil', {
+    version: 2,
+    fase: 3,
+    alcanzada: 3,
+    empresa: 'ejemplo',
+  });
+  await esperaFase(pagina, 3);
+  await entra(juego);
+  await juego.locator('#t-equipo').click();
+  await juego.locator('[data-taller="0"]').click();
+  await juego.locator('#ta-nombre').fill('Paciente <3');
+  await juego.locator('#ta-cuanto').fill('2');
+  await juego.locator('#ta-probar').click();
+  assert.equal(await juego.locator('#ta-salida tbody tr').count(), 2);
+  await juego.locator('#ta-otros').click();
+  await sinDesbordes(marco, 'Taller');
+  await juego.locator('#dop button').first().click();
+  await juego.locator('#bs0').selectOption({ label: 'Paciente 3' });
+  await pagina.waitForTimeout(300);
+  await pagina.reload();
+  const { empresa } = await partidaGuardada();
+  assert.equal(empresa.taller[0].nombre, 'Paciente 3');
+  assert.equal(empresa.bots[0].estrategia, 'propia1');
   assert.deepEqual(errores, []);
   await contexto.close();
 });
