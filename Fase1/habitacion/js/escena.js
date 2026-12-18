@@ -586,6 +586,53 @@ const Room = (() => {
     cajas.visible = false;
 
     // Luces
+    // ---------- Vida: sombras de contacto, polvo en la luz, vapor del café y el gato que pasea ----------
+    esc.mancha(1.1, 0.9, 2.28, 0, -1.6, sc, 0.55);
+    const sombraPal = esc.mancha(0.9, 0.75, -0.95, 0, 0.25, sc, 0.55);
+    const sombraGato = esc.mancha(0.7, 0.45, -3.45, 0.9, -0.55, sc, 0.5);
+    const NM = 40;
+    const motas = new T.BufferGeometry();
+    const sitioMota = new Float32Array(NM * 3);
+    for (let i = 0; i < NM; i++)
+      sitioMota.set([-4 + Math.random() * 8, 0.5 + Math.random() * 3.4, -3.5 + Math.random() * 7], i * 3);
+    motas.setAttribute('position', new T.BufferAttribute(sitioMota, 3));
+    const polvo = new T.Points(
+      motas,
+      new T.PointsMaterial({
+        color: '#ffdfa8',
+        size: 1.4 * Math.min(devicePixelRatio || 1, 2),
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+      }),
+    );
+    sc.add(polvo);
+    const vapor = [0, 1, 2].map((i) => {
+      const b = ball(
+        0.05,
+        new T.MeshBasicMaterial({ color: '#fff4e6', transparent: true, opacity: 0 }),
+        -3,
+        1,
+        3.6,
+      );
+      b.castShadow = false;
+      b.userData.fase = i / 3;
+      return b;
+    });
+    // El gato baja de la cama de vez en cuando, da una vuelta y vuelve a su sitio
+    const RUTA_GATO = [
+      [-3.45, 0.9, -0.55],
+      [-2.6, 0, 0.4],
+      [-0.6, 0, 1.7],
+      [1.2, 0, 1.2],
+      [-0.6, 0, 1.7],
+      [-2.6, 0, 0.4],
+      [-3.45, 0.9, -0.55],
+    ];
+    const altoGato = (13 * 0.046) / 0.84 / 2;
+    let paseoGato = null;
+    let proximoPaseo = 14;
     const { hemi, key } = esc.luces(),
       pl = esc.luz;
     const nl = pl('#ff9a42', 3.1, 9, -1.9, 1.9, -3),
@@ -614,8 +661,45 @@ const Room = (() => {
       if (mood) hero.show(mood + sil, Dibujos.frente(mood, sil));
       else hero.show('b' + f + sil, Dibujos.espaldas(f, sil));
       hero.m.position.y = 1.424 + (mood === 'win' && !calm ? Math.abs(Math.sin(t * 9)) * 0.14 : 0);
-      const g = calm ? 0 : Math.floor(t * 0.8) % 2;
+      const g = calm ? 0 : Math.floor((paseoGato ? 5 : 0.8) * t) % 2;
       gato.show('g' + g, Dibujos.gato(g));
+      if (!calm) {
+        if (!paseoGato && t > proximoPaseo) paseoGato = { i: 0, k: 0 };
+        if (paseoGato) {
+          const a = RUTA_GATO[paseoGato.i];
+          const b = RUTA_GATO[paseoGato.i + 1];
+          const largo = Math.hypot(b[0] - a[0], b[2] - a[2]);
+          paseoGato.k += (dt * 0.9) / Math.max(0.3, largo);
+          const k = Math.min(1, paseoGato.k);
+          const x = a[0] + (b[0] - a[0]) * k;
+          const z = a[2] + (b[2] - a[2]) * k;
+          // Al saltar de la cama hace un pequeño arco
+          const y = a[1] + (b[1] - a[1]) * k + (a[1] !== b[1] ? Math.sin(k * Math.PI) * 0.35 : 0);
+          gato.m.position.set(x, y + altoGato, z);
+          gato.m.scale.x = b[0] < a[0] ? -1 : 1;
+          sombraGato.position.set(x, Math.min(a[1], b[1]) + 0.035 + (a[1] === b[1] ? a[1] : 0), z);
+          if (k >= 1 && ++paseoGato.i >= RUTA_GATO.length - 1) {
+            paseoGato = null;
+            gato.m.scale.x = 1;
+            proximoPaseo = t + 25 + Math.random() * 20;
+          } else if (k >= 1) paseoGato.k = 0;
+        }
+        const a = motas.attributes.position;
+        for (let i = 0; i < NM; i++) {
+          a.array[i * 3] += Math.sin(t * 0.3 + i) * dt * 0.06;
+          a.array[i * 3 + 1] += dt * (0.03 + (i % 5) * 0.01);
+          if (a.array[i * 3 + 1] > 4) a.array[i * 3 + 1] = 0.4;
+        }
+        a.needsUpdate = true;
+        for (const v of vapor) {
+          const k = (t * 0.45 + v.userData.fase) % 1;
+          v.visible = cafM.visible;
+          v.position.set(-3 + Math.sin(k * 6 + v.userData.fase * 9) * 0.05, 1.02 + k * 0.6, 3.6);
+          v.scale.setScalar(0.6 + k * 1.4);
+          v.material.opacity = Math.sin(k * Math.PI) * 0.35;
+        }
+      }
+      sombraPal.visible = pal.m.visible;
       if (palK) {
         const p = calm ? 0 : Math.floor(t * 1.6) % 2;
         pal.show(palK + p, Dibujos.pie(Dibujos.W[palK], p));

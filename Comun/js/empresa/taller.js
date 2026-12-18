@@ -11,7 +11,8 @@ const Taller = (() => {
   const limita = (x, a, b, d) => (Number.isFinite(Number(x)) ? Math.max(a, Math.min(b, Number(x))) : d);
 
   // Deja la regla siempre dentro de valores válidos, venga de donde venga
-  function limpia(r = {}) {
+  function limpia(r) {
+    if (!r || typeof r !== 'object') r = {};
     return {
       nombre:
         String(r.nombre || '')

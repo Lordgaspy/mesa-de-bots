@@ -183,7 +183,8 @@ La `cola` admite cuatro tipos: `visita` (con `cuenta`), `llamada` (con `cuenta`)
 
 ## Acciones
 
-`Motor.aplica(estado, { tipo, ...datos })` devuelve `{ estado, eventos, error }`. Si hay `error`, es un
+`Motor.aplica(estado, { tipo, ...datos }, { pruebas: false })` devuelve `{ estado, eventos, error }`. Antes de
+ejecutar nada revisa la acción; `Motor.valida(estado)` revisa una partida entera. Si hay `error`, es un
 texto para el jugador. Cada acción sería un comando de una API, por ejemplo `POST /partidas/{id}/acciones`.
 
 | Acción                                                         | Datos                                                             |

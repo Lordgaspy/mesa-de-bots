@@ -790,7 +790,13 @@ const Snd = creaSonido();
   }
   function start() {
     const s = Guardado.lee().habitacion;
-    S = s?.v === 1 ? { ...fresh(), ...s } : fresh();
+    const valida = s?.v === 1 && Guardado.encaja(fresh(), s);
+    if (s && !valida) Guardado.aparta(s); // dañada o manipulada: se guarda aparte y se empieza de cero
+    S = valida ? { ...fresh(), ...s } : fresh();
+    // Las listas de texto vacías en el modelo no se pueden comprobar con él: se filtran aquí
+    S.log = S.log.filter((x) => typeof x === 'string').slice(0, 30);
+    S.why = S.why.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'string');
+    S.nl = S.nl.filter((x) => typeof x === 'string');
     S.up = { ...fresh().up, ...S.up };
     S.casa = { ...fresh().casa, ...S.casa };
     S.log = S.log.map((t) => t.replace(/Norvia/g, 'Pixunte').replace(/Solaria/g, 'Kilovento'));

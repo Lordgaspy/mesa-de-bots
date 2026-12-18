@@ -249,7 +249,7 @@ const Motor = (() => {
     e.rival ??= { fuerza: 30, robados: 0 };
     e.indultos ??= 0;
     e.proximaHistoria ??= 0;
-    e.taller ??= []; // bots inventados por el jugador
+    e.taller = (Array.isArray(e.taller) ? e.taller : []).slice(0, 3).map((r) => Taller.limpia(r)); // bots del jugador
     for (const p of e.equipo) {
       p.vinculo ??= 50;
       p.dias ??= 0;
@@ -1360,7 +1360,121 @@ const Motor = (() => {
     },
   };
 
-  function aplica(estado, accion) {
+  // ---------- Revisión de cada acción ----------
+  // El motor puede acabar en un servidor que recibe acciones de cualquiera. Antes de tocar nada se comprueba
+  // que la acción existe y que cada dato es del tipo y del rango esperado. Lo que no encaja se rechaza.
+  const tiene = (o, k) => typeof k === 'string' && o != null && Object.hasOwn(o, k);
+  const numero = (x, min = -Infinity, max = Infinity) =>
+    typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max;
+  const entero = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
+  const opcional = (x, f) => x === undefined || f(x);
+  const cuentaValida = (e, id) => typeof id === 'string' && e.cuentas.some((c) => c.id === id);
+  const OPCIONES = { visita: 3, llamada: 3, queja: 3 };
+  const REVISA = {
+    avanzar: (e, a) => opcional(a.minutos, (x) => numero(x, 0, 1440)),
+    pasaTiempo: (e, a) => numero(a.segundos, 0, 3600),
+    trabajar: () => true,
+    responder: (e, a) =>
+      e.cola.length > 0 &&
+      entero(a.opcion, 0, (OPCIONES[e.cola[0].tipo] ?? EVENTOS[e.cola[0].evento]?.opciones.length ?? 0) - 1),
+    asignar: (e, a) => cuentaValida(e, a.cuenta) && typeof a.gestor === 'string',
+    riesgo: (e, a) => cuentaValida(e, a.cuenta) && entero(a.nivel, 0, 2),
+    operar: (e, a) =>
+      cuentaValida(e, a.cuenta) &&
+      tiene(e.mercados, a.mercado) &&
+      opcional(a.parte, (x) => numero(x, 0, 1)) &&
+      opcional(a.lado, (x) => x === 1 || x === -1),
+    cerrarPosicion: (e, a) => cuentaValida(e, a.cuenta) && tiene(e.mercados, a.mercado),
+    bot: (e, a) =>
+      entero(a.indice, 0, e.bots.length - 1) &&
+      opcional(a.mercado, (x) => typeof x === 'string') &&
+      opcional(a.estrategia, (x) => typeof x === 'string'),
+    taller: (e, a) => entero(a.indice, 0, 2) && opcional(a.regla, (x) => x !== null && typeof x === 'object'),
+    mejorar: (e, a) => tiene(MEJORAS_XP, a.id),
+    comprar: (e, a) => tiene(COMPRAS, a.id),
+    investigar: (e, a) => tiene(TECNOLOGIAS, a.id),
+    contratar: (e, a) => tiene(PERSONAS, a.id),
+    despedir: (e, a) => tiene(PERSONAS, a.id),
+    ascender: (e, a) => tiene(PERSONAS, a.id) && tiene(AREAS, a.area),
+    politica: (e, a) =>
+      (a.clave === 'corte' && numero(a.valor)) || (a.clave === 'verificar' && typeof a.valor === 'boolean'),
+    presupuesto: (e, a) => tiene(e.departamentos, a.departamento) && entero(a.nivel, 0, 3),
+    ampliar: (e, a) => tiene(e.departamentos, a.departamento),
+    cerrarDia: () => true,
+    pasarNoche: () => true,
+    subirFase: () => true,
+    seguir: () => true,
+    introVista: () => true,
+    prueba: (e, a) => typeof a.que === 'string' && opcional(a.cantidad, (x) => numero(x, -1e12, 1e12)),
+  };
+
+  // ---------- Revisión de una partida guardada ----------
+  // Una partida puede llegar manipulada (desde las herramientas del navegador o, mañana, desde un cliente web).
+  // Devuelve '' si se puede cargar, o el motivo por el que no.
+  const PROHIBIDAS = ['__proto__', 'constructor', 'prototype'];
+  function datosLimpios(x, ruta, profundidad = 0) {
+    if (profundidad > 12) return `${ruta}: demasiado anidado`;
+    if (typeof x === 'number') return Number.isFinite(x) ? '' : `${ruta}: número no válido`;
+    if (x === null || ['string', 'boolean'].includes(typeof x)) return '';
+    if (typeof x !== 'object') return `${ruta}: tipo no válido`;
+    for (const k of Object.keys(x)) {
+      if (PROHIBIDAS.includes(k)) return `${ruta}: clave prohibida`;
+      const r = datosLimpios(x[k], `${ruta}.${k}`, profundidad + 1);
+      if (r) return r;
+    }
+    return '';
+  }
+  function valida(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return 'No es una partida.';
+    const limpio = datosLimpios(e, 'partida');
+    if (limpio) return limpio;
+    const motivos = [
+      [entero(e.fase, 2, 5), 'fase'],
+      [['minuto', 'dia', 'caja', 'experiencia', 'reputacion'].every((k) => numero(e[k])), 'números básicos'],
+      [Array.isArray(e.cuentas) && Array.isArray(e.equipo) && Array.isArray(e.bots), 'listas'],
+      [
+        !!e.mercados &&
+          Object.keys(e.mercados).every((k) => tiene(MERCADOS, k) && numero(e.mercados[k]?.precio, 1e-9)),
+        'mercados',
+      ],
+      [
+        e.cuentas?.every?.(
+          (c) =>
+            (tiene(CLIENTES, c?.id) || tiene(FONDOS, c?.id)) &&
+            ['efectivo', 'confianza', 'fija', 'exito', 'base'].every((k) => numero(c[k])) &&
+            typeof c.gestor === 'string' &&
+            Object.keys(c.posiciones || {}).every((m) => tiene(e.mercados, m)),
+        ),
+        'cuentas',
+      ],
+      [e.equipo?.every?.((p) => tiene(PERSONAS, p?.id) && numero(p.animo) && numero(p.sueldo)), 'equipo'],
+      [e.bots?.every?.((b) => typeof b?.mercado === 'string' && typeof b.estrategia === 'string'), 'bots'],
+      [
+        (e.cola || []).every?.(
+          (q) =>
+            ['visita', 'llamada', 'queja', 'dilema'].includes(q?.tipo) &&
+            (q.tipo !== 'dilema' || tiene(EVENTOS, q.evento)),
+        ),
+        'pendientes',
+      ],
+      [(e.memoria || []).every?.((x) => tiene(EVENTOS, x?.evento) && numero(x.dia)), 'memoria'],
+      [!e.estilo || tiene(ESTILOS, e.estilo), 'estilo'],
+      [(e.diario || []).every?.((x) => typeof x === 'string'), 'diario'],
+      [
+        !e.departamentos || Object.keys(e.departamentos).every((k) => tiene(DEPARTAMENTOS, k)),
+        'departamentos',
+      ],
+    ];
+    const fallo = motivos.find(([ok]) => !ok);
+    return fallo ? `Partida dañada: ${fallo[1]}.` : '';
+  }
+
+  // opciones.pruebas: false en un servidor real, para que nadie se regale dinero
+  function aplica(estado, accion, opciones = {}) {
+    const tipo = accion?.tipo;
+    if (!tiene(ACCIONES, tipo) || !tiene(REVISA, tipo) || (tipo === 'prueba' && opciones.pruebas === false))
+      return { estado, eventos: [], error: 'Acción desconocida.' };
+    if (!REVISA[tipo](estado, accion)) return { estado, eventos: [], error: 'Datos no válidos.' };
     const ctx = contexto(estado);
     const error = ACCIONES[accion.tipo](ctx, accion) || '';
     return error ? { estado, eventos: [], error } : { estado: ctx.e, eventos: ctx.eventos, error: '' };
@@ -1444,6 +1558,7 @@ const Motor = (() => {
     aplica,
     nueva,
     completa,
+    valida,
     desdeGarajeAntiguo,
     cuentaNueva,
     personaNueva,
