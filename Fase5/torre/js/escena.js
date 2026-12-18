@@ -109,6 +109,20 @@ const torre = (s) => {
   );
   guia.castShadow = false;
   for (const x of [0.18, 1.02]) box(0.06, ALTO * 6, 0.06, '#39363f', ANCHO / 2 + x, 0, -0.48);
+  // Tráfico: coches con faros que cruzan la calle sin parar
+  const coches = [0, 1, 2, 3, 4].map((i) => {
+    const g = grp(-8 + i * 3.7, 0, i % 2 ? 4.35 : 3.45);
+    const color = ['#c8474a', '#5b8fd0', '#f0c46a', '#e8e3ea', '#3f8f5d'][i];
+    rb(0.95, 0.28, 0.46, 0.08, color, 0, 0.06, 0, g);
+    rb(0.5, 0.22, 0.42, 0.08, color, -0.05, 0.3, 0, g);
+    box(0.4, 0.14, 0.43, '#9fc6dc', -0.05, 0.33, 0, g).castShadow = false;
+    const lado = i % 2 ? -1 : 1;
+    for (const z of [-0.14, 0.14]) {
+      ball(0.045, lit('#fff1c4', 4), lado * 0.48, 0.2, z, g).castShadow = false;
+      ball(0.04, lit('#ff4a3a', 3), -lado * 0.48, 0.2, z, g).castShadow = false;
+    }
+    return { g, lado, v: 1.2 + (i % 3) * 0.35 };
+  });
   const cabina = grp(ANCHO / 2 + 0.6, 0, -0.9);
   rb(0.74, 1.4, 0.74, 0.05, '#c9a13f', 0, 0, 0, cabina);
   box(0.5, 0.9, 0.02, lit('#ffe6bd', 2.4), 0, 0.3, 0.38, cabina).castShadow = false;
@@ -314,6 +328,16 @@ const torre = (s) => {
   const foco = luz('#ffe6bd', 5, 6, 0, 1.4, 2);
   luz('#ff6a98', 2.4, 6, 1.5, alto + 0.6, 0);
 
+  // Alguien sube y baja en el ascensor, y en la planta elegida una persona se levanta a dar una vuelta
+  const viajero = sprite(22, 41, U, ANCHO / 2 + 0.6, 0, -0.75);
+  const paseante = sprite(22, 41, U, -3, 0, 1.3);
+  paseante.m.visible = false;
+  const VIAJEROS = ['dani', 'rosa', 'omar', 'irene', 'bruno'];
+  let destino = 1;
+  let esperaAscensor = 2;
+  let quienViaja = 'dani';
+  let paseo = 0;
+
   let elegida = 'trading';
   const centro = (id) => ({ x: 0, y: plantas[id].y + 0.9, z: 0, zoom: 0.5 });
   return {
@@ -326,7 +350,7 @@ const torre = (s) => {
     gato: [-3, 5 * ALTO + 0.4, 0.75],
     cerca: { x: 0, y: 5 * ALTO + 0.8, z: 0, zoom: 0.5 },
     cajas: [],
-    camara: { ancho: 9.5, alto: 8.2, altura: 6.2, giro: 0.5, y: 6.2, yMovil: 6.4, z: 0 },
+    camara: { ancho: 10.4, alto: 9.4, altura: 6.2, giro: 0.5, y: 6.6, yMovil: 7.4, z: 0 },
     dia: 0.95,
     noche: 0.72,
     focos: Object.fromEntries(ORDEN.map((id) => [id, centro(id)])),
@@ -342,6 +366,7 @@ const torre = (s) => {
       ),
     ),
     alCambiar(e, sitio) {
+      if (plantas[sitio] && sitio !== elegida) destino = -1; // el ascensor va a la planta que miras
       elegida = plantas[sitio] ? sitio : 'trading';
       for (const id of ORDEN) {
         const p = plantas[id];
@@ -353,12 +378,40 @@ const torre = (s) => {
     },
     cada(t, dt) {
       if (calm) return;
+      for (const c of coches) {
+        c.g.position.x += c.lado * c.v * dt;
+        if (c.g.position.x > 9) c.g.position.x = -9;
+        if (c.g.position.x < -9) c.g.position.x = 9;
+      }
+      // El ascensor va de planta en planta; al llegar espera un poco y cambia de pasajero
+      const meta = ORDEN.indexOf(destino === -1 ? elegida : ORDEN[destino]) * ALTO;
+      const antes = cabina.position.y;
+      cabina.position.y += Math.sign(meta - antes) * Math.min(Math.abs(meta - antes), dt * 1.4);
+      if (Math.abs(meta - cabina.position.y) < 0.01 && (esperaAscensor -= dt) <= 0) {
+        destino = Math.floor(Math.random() * 5);
+        esperaAscensor = 2 + Math.random() * 3;
+        quienViaja = VIAJEROS[Math.floor(Math.random() * VIAJEROS.length)];
+      }
+      viajero.m.position.y = cabina.position.y + (41 * U) / 0.84 / 2 + 0.05;
+      viajero.show(`${quienViaja}0`, () => Dibujos.pie(Dibujos.W[quienViaja], 0));
       const p = plantas[elegida];
+      // Paseo de ida y vuelta por la parte delantera de la planta
+      paseo += dt;
+      const ciclo = paseo % 16;
+      paseante.m.visible = elegida !== 'atico' && ciclo < 9;
+      if (paseante.m.visible) {
+        const ida = ciclo < 4.5;
+        const k = ida ? ciclo / 4.5 : (9 - ciclo) / 4.5;
+        paseante.m.position.set(-3.6 + k * 6.4, p.y + (41 * U) / 0.84 / 2, 1.45);
+        paseante.m.scale.x = ida ? 1 : -1;
+        const f = Math.floor(t * 6) % 2;
+        const look = (LOOKS[elegida] || ['sara'])[0];
+        paseante.show(`${look}p${f}`, () => Dibujos.pie(Dibujos.W[look], f));
+      }
       (p.figuras || []).forEach(({ f, look }, i) => {
         const k = Math.floor(t * 4.3 + i * 1.7) % 3;
         f.show(look + k, () => Dibujos.espaldas(k, 2, Dibujos.W[look]));
       });
-      cabina.position.y += (p.y - cabina.position.y) * Math.min(1, dt * 1.5);
       if (elegida !== 'investigacion') return;
       esfera.scale.setScalar(1 + Math.sin(t * 2) * 0.06);
       anillos.forEach((a, i) => (a.rotation.z = t * (i ? -0.8 : 1.1)));
