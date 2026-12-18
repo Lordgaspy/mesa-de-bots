@@ -10,7 +10,7 @@
     "formato:comprueba": "prettier --check .",
     "lint": "eslint .",
     "test": "node --test \"pruebas/*.test.js\" \"pruebas/seguridad/*.test.js\" \"pruebas/seguridad/*.test.mjs\" \"Fase1/**/pruebas/*.test.js\"",
-    "test:navegador": "node --test pruebas/navegador/",
+    "test:navegador": "node --test \"pruebas/navegador/*.test.mjs\"",
     "equilibrio": "node herramientas/equilibrio.js",
     "comprueba": "npm run formato:comprueba && npm run lint && npm test",
     "seguridad": "npm audit --audit-level=low && node --test \"pruebas/seguridad/*.test.js\" \"pruebas/seguridad/*.test.mjs\" pruebas/navegador/seguridad.test.mjs"
