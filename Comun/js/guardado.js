@@ -11,6 +11,7 @@ const RUTAS = {
 const Guardado = (() => {
   const CLAVE = 'mesa-de-bots';
   const CLAVE_RESPALDO = 'mesa-de-bots-respaldo';
+  const CLAVE_DANADA = 'mesa-de-bots-danada';
   const vacia = () => ({
     version: 2,
     fase: 1,
@@ -50,9 +51,18 @@ const Guardado = (() => {
     return partida;
   }
 
+  // Una partida tocada a mano no puede mandar al juego a otra página ni a una fase que no existe
+  const fase = (x, d) => (Number.isInteger(x) && x >= 1 && x <= 5 ? x : d);
   function lee() {
     const p = leeClave(CLAVE);
-    if (p?.version === 2) return { ...vacia(), ...p };
+    if (p?.version === 2 && typeof p === 'object' && !Array.isArray(p)) {
+      const q = { ...vacia(), ...p };
+      q.fase = fase(q.fase, 1);
+      q.alcanzada = Math.max(q.fase, fase(q.alcanzada, 1));
+      for (const k of ['habitacion', 'inicioFase'])
+        if (q[k] !== null && (typeof q[k] !== 'object' || Array.isArray(q[k]))) q[k] = null;
+      return q;
+    }
     const nueva = convierteAntigua();
     escribeClave(CLAVE, nueva);
     return nueva;
@@ -93,5 +103,32 @@ const Guardado = (() => {
     }
     return p;
   }
-  return { lee, guarda, irA, recarga, respalda, recupera, hayRespaldo };
+  // ¿Tiene `dato` la misma forma que `modelo`? Mismos tipos en cada clave, números finitos y nada peligroso.
+  // Sirve para la habitación, que no tiene un motor con su propia revisión
+  const PROHIBIDAS = ['__proto__', 'constructor', 'prototype'];
+  function limpio(x, profundidad = 0) {
+    if (profundidad > 10) return false;
+    if (typeof x === 'number') return Number.isFinite(x);
+    if (x === null || ['string', 'boolean'].includes(typeof x)) return true;
+    if (typeof x !== 'object') return false;
+    return Object.keys(x).every((k) => !PROHIBIDAS.includes(k) && limpio(x[k], profundidad + 1));
+  }
+  function encaja(modelo, dato, profundidad = 0) {
+    if (profundidad > 10) return false;
+    // Un campo vacío en el modelo puede llenarse con cualquier cosa, siempre que sean datos limpios
+    if (modelo === null) return limpio(dato, profundidad);
+    if (typeof modelo === 'number') return typeof dato === 'number' && Number.isFinite(dato);
+    if (typeof modelo !== 'object') return typeof dato === typeof modelo;
+    if (!limpio(dato, profundidad)) return false;
+    if (dato === null || typeof dato !== 'object' || Array.isArray(dato) !== Array.isArray(modelo))
+      return false;
+    if (Array.isArray(modelo))
+      return (
+        dato.length < 5000 && (!modelo.length || dato.every((x) => encaja(modelo[0], x, profundidad + 1)))
+      );
+    return Object.keys(modelo).every((k) => !(k in dato) || encaja(modelo[k], dato[k], profundidad + 1));
+  }
+  const aparta = (datos) => escribeClave(CLAVE_DANADA, datos);
+
+  return { lee, guarda, irA, recarga, encaja, aparta, respalda, recupera, hayRespaldo };
 })();

@@ -77,6 +77,7 @@ Comun/
     automatico.js       El encargado de «Ver solo»
     sala.js             Lo común de las escenas: luces, gestos y paseos
     juego.js            La pantalla: pinta el estado y manda acciones
+  js/portada.js         Cambia de fase sin tener dos escenas en memoria
 Fase1/ … Fase5/         El decorado y los textos de cada fase
 pruebas/                Pruebas del motor y recorrido en el navegador
 docs/ESTADO.md          El contrato de datos, campo a campo
@@ -101,6 +102,12 @@ npm run equilibrio       # cuánto dura y cuánto se gana en cada fase
 ```
 
 El recorrido en el navegador falla si aparece un solo error en la consola. GitHub ejecuta todo en cada subida.
+
+## Seguridad
+
+El motor revisa cada acción y cada partida guardada, las páginas solo ejecutan su propio código y el servidor
+local no sale de la carpeta del juego. `npm run seguridad` lo comprueba todo; el detalle está en
+[docs/SEGURIDAD.md](docs/SEGURIDAD.md).
 
 ## Lo siguiente
 

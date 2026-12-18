@@ -1,7 +1,9 @@
 // Jugador automático: sirve para medir el equilibrio y para probar que cada fase se puede terminar.
 const { cargar } = require('./cargar.js');
 
-const EMPRESA = ['mercado', 'datos', 'historias', 'taller', 'motor'].map((x) => `Comun/js/empresa/${x}.js`);
+const EMPRESA = ['mercado', 'datos', 'historias', 'taller', 'motor', 'ejemplos'].map(
+  (x) => `Comun/js/empresa/${x}.js`,
+);
 const juego = cargar(EMPRESA, [
   'Motor',
   'CLIENTES',
@@ -20,6 +22,7 @@ const juego = cargar(EMPRESA, [
   'ARCOS',
   'ESTILOS',
   'epilogo',
+  'creaEjemplo',
 ]);
 const { Motor, MEJORAS_XP, COMPRAS, EVENTOS, TECNOLOGIAS, ficha } = juego;
 const C = Motor.consulta;

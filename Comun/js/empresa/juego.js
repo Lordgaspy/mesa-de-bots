@@ -91,6 +91,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   let resto = 0;
   let ocupado = true;
   let guardado = 0;
+  let danada = false; // la partida guardada no se pudo cargar
   let solo = false; // la empresa funciona sola y tú miras
   let firma = '';
   const Sala = creaSala();
@@ -1503,7 +1504,14 @@ ${Object.entries(DEPARTAMENTOS)
   function partidaInicial() {
     const p = Guardado.lee();
     if (p.empresa === 'ejemplo') return creaEjemplo(fase, semilla());
-    if (p.empresa?.fase === fase) return Motor.completa(p.empresa);
+    if (p.empresa && typeof p.empresa === 'object' && p.empresa.fase === fase) {
+      const motivo = Motor.valida(p.empresa);
+      if (!motivo) return Motor.completa(p.empresa);
+      // No se borra: se aparta por si alguien quiere revisarla
+      Guardado.aparta(p.empresa);
+      console.warn(motivo);
+      danada = true;
+    }
     if (fase === 2 && p.garajeAntiguo) return Motor.desdeGarajeAntiguo(p.garajeAntiguo, semilla());
     return fase === 2 ? Motor.nueva(equipaje(), semilla()) : creaEjemplo(fase, semilla());
   }
@@ -1644,6 +1652,7 @@ ${Object.entries(DEPARTAMENTOS)
   Guardado.guarda({ empresa: E, garajeAntiguo: null, fase });
   pinta();
   menu();
+  if (danada) globo('Tu partida guardada estaba dañada. Empiezas esta fase con una empresa nueva.');
   setInterval(bucle, 250);
   addEventListener('pagehide', guarda);
   document.fonts?.ready.then(pinta);

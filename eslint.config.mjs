@@ -13,6 +13,7 @@ const COMPARTIDOS = [
   'iniciaEmpresa',
   'creaSala',
   'creaEjemplo',
+  'cambiarFase',
   'Automatico',
   'Taller',
   'pantallaTaller',

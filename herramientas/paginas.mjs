@@ -1,5 +1,6 @@
 // Crea la página de cada fase de la empresa. Son iguales salvo el título: se generan para no repetirlas a mano.
 import { writeFileSync } from 'node:fs';
+import { POLITICA } from './servidor.mjs';
 
 const FASES = [
   ['Fase2/garaje', 'el garaje'],
@@ -34,6 +35,7 @@ for (const [ruta, nombre] of FASES) {
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="${POLITICA}" />
     <title>Mesa de bots: ${nombre}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link

@@ -1,4 +1,6 @@
 name: Pruebas
+permissions:
+  contents: read
 on:
   push:
   pull_request:
@@ -13,5 +15,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=low
       - run: npm run comprueba
       - run: npm run test:navegador
