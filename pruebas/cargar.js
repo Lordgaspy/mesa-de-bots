@@ -3,10 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const RAIZ = path.join(__dirname, '..');
+const RAIZ = path.join(__dirname, '..', 'juego');
 
 /**
- * @param {string[]} archivos rutas desde la raíz del proyecto, en orden de carga
+ * @param {string[]} archivos rutas desde la carpeta juego/, en orden de carga
  * @param {string[]} nombres constantes o funciones que quieres usar en la prueba
  * @param {object} extra objetos del navegador que necesite el código
  */

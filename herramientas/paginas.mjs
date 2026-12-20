@@ -39,7 +39,7 @@ const COMUNES = [
 
 for (const [ruta, nombre] of FASES) {
   writeFileSync(
-    new URL(`../${ruta}/index.html`, import.meta.url),
+    new URL(`../juego/${ruta}/index.html`, import.meta.url),
     `<!doctype html>
 <html lang="es">
   <head>

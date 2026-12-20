@@ -11,7 +11,7 @@
     "formato": "prettier --write .",
     "formato:comprueba": "prettier --check .",
     "lint": "eslint .",
-    "test": "node --test \"pruebas/*.test.js\" \"pruebas/seguridad/*.test.js\" \"pruebas/seguridad/*.test.mjs\" \"Fase1/**/pruebas/*.test.js\"",
+    "test": "node --test \"pruebas/*.test.js\" \"pruebas/seguridad/*.test.js\" \"pruebas/seguridad/*.test.mjs\"",
     "test:navegador": "node --test \"pruebas/navegador/*.test.mjs\"",
     "equilibrio": "node herramientas/equilibrio.js",
     "comprueba": "npm run formato:comprueba && npm run lint && npm test",
@@ -26,5 +26,9 @@
     "globals": "^17.15.0",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3"
+  },
+  "prettier": {
+    "printWidth": 110,
+    "singleQuote": true
   }
 }

@@ -67,13 +67,13 @@ bots, with **a pure, tested engine, over 100 automated tests and continuous inte
 
 **On mobile**: a new client in the garage, the office accounts and the tower.
 
-| Stage                          | What you do                                             | To move on                                          |
-| ------------------------------ | ------------------------------------------------------- | --------------------------------------------------- |
-| [1. Bedroom](Fase1/habitacion) | Trade your own money, study and program your first bot  | 100 reputation                                      |
-| [2. Garage](Fase2/garaje)      | Split clients between you, your team and the bots       | 3 happy clients and €420 in cash                    |
-| [3. Office](Fase3/oficina)     | Hire specialists and prepare for audits                 | 2 clean audits, 65 reputation and €9,000            |
-| [4. Floor](Fase4/planta)       | Sign contracts with funds and appoint managers          | 2 funds in profit and €75,000 for the building      |
-| [5. Tower](Fase5/torre)        | Split the budget across six floors and survive a crisis | €20M managed, 80 reputation and one crisis survived |
+| Stage                                | What you do                                             | To move on                                          |
+| ------------------------------------ | ------------------------------------------------------- | --------------------------------------------------- |
+| [1. Bedroom](juego/Fase1/habitacion) | Trade your own money, study and program your first bot  | 100 reputation                                      |
+| [2. Garage](juego/Fase2/garaje)      | Split clients between you, your team and the bots       | 3 happy clients and €420 in cash                    |
+| [3. Office](juego/Fase3/oficina)     | Hire specialists and prepare for audits                 | 2 clean audits, 65 reputation and €9,000            |
+| [4. Floor](juego/Fase4/planta)       | Sign contracts with funds and appoint managers          | 2 funds in profit and €75,000 for the building      |
+| [5. Tower](juego/Fase5/torre)        | Split the budget across six floors and survive a crisis | €20M managed, 80 reputation and one crisis survived |
 
 ## How to run it
 
@@ -144,12 +144,12 @@ whether it really works.
 
 | Course topic                  | Where in the code                                                                         | What it does                                                                                                                                                       |
 | ----------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Agents**                    | [`automatico.js`](Comun/js/empresa/automatico.js)                                         | Watch mode is an agent: it reads the state, decides and proposes actions without changing anything itself. It knows when to stop and let you decide.               |
-| **Rules**                     | [`taller.js`](Comun/js/empresa/taller.js)                                                 | A workshop bot is a declarative rule (_if it fell more than X % in an hour, buy; sell at +Y % or −Z %_), stored as data and interpreted, not code.                 |
+| **Agents**                    | [`automatico.js`](juego/Comun/js/empresa/automatico.js)                                   | Watch mode is an agent: it reads the state, decides and proposes actions without changing anything itself. It knows when to stop and let you decide.               |
+| **Rules**                     | [`taller.js`](juego/Comun/js/empresa/taller.js)                                           | A workshop bot is a declarative rule (_if it fell more than X % in an hour, buy; sell at +Y % or −Z %_), stored as data and interpreted, not code.                 |
 | **Algorithms and evaluation** | `Taller.prueba`                                                                           | Each rule is tested on 20 known days and 10 new ones and compared with doing nothing. It teaches **overfitting**: what wins on the past rarely wins on the unseen. |
-| **Strategies**                | [`motor.js`](Comun/js/empresa/motor.js)                                                   | Bots follow trend and mean-reversion strategies. Each team member's hit rate depends on their talent, training and fatigue: exhausted, they guess at random.       |
+| **Strategies**                | [`motor.js`](juego/Comun/js/empresa/motor.js)                                             | Bots follow trend and mean-reversion strategies. Each team member's hit rate depends on their talent, training and fatigue: exhausted, they guess at random.       |
 | **Simulation**                | [`pruebas/jugador.js`](pruebas/jugador.js), [`equilibrio.js`](herramientas/equilibrio.js) | Three simulated players (careful, reckless and idle) play thousands of seeded days to measure stage length and who wins, before any number changes.                |
-| **Numerical methods**         | [`mercado.js`](Comun/js/empresa/mercado.js)                                               | Prices follow a random walk with drift, volatility and news that move them, reproducible from their seed.                                                          |
+| **Numerical methods**         | [`mercado.js`](juego/Comun/js/empresa/mercado.js)                                         | Prices follow a random walk with drift, volatility and news that move them, reproducible from their seed.                                                          |
 
 ## Quality and security
 

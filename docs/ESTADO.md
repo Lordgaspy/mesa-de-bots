@@ -5,7 +5,7 @@ respetar un motor en Java para sustituir al de JavaScript sin tocar la pantalla.
 
 ## La partida
 
-Está en `localStorage`, en la clave `mesa-de-bots`. La gestiona `Comun/js/guardado.js`.
+Está en `localStorage`, en la clave `mesa-de-bots`. La gestiona `juego/Comun/js/guardado.js`.
 
 ```jsonc
 {
@@ -235,7 +235,7 @@ Tres cuidados al pasarlo a Java:
 La fase 1 conserva su motor original, que **modifica su propio objeto** en lugar de devolver uno nuevo.
 Su estado también es JSON, pero con nombres cortos (`t` minuto, `cash` efectivo, `xp`, `rep` reputación,
 `a` activos, `bot`, `casa` muebles, `won` terminada, `notaFinal`). La forma completa está en `fresh()`,
-en `Fase1/habitacion/js/motor.js`. Al pasar al garaje solo se leen el patrimonio, los muebles, la nota y el socio.
+en `juego/Fase1/habitacion/js/motor.js`. Al pasar al garaje solo se leen el patrimonio, los muebles, la nota y el socio.
 
 ## Copia en un archivo
 

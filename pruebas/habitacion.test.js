@@ -1,10 +1,10 @@
-// Pruebas del motor, sin navegador. Ejecutar con: node --test pruebas/motor.test.js
+// Pruebas del motor de la habitación, sin navegador. Ejecutar con: node --test pruebas/habitacion.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const codigo = fs.readFileSync(path.join(__dirname, '../js/motor.js'), 'utf8');
+const codigo = fs.readFileSync(path.join(__dirname, '../juego/Fase1/habitacion/js/motor.js'), 'utf8');
 const m = new Function(
   codigo +
     ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep,Habitacion}',

@@ -69,13 +69,13 @@ con **un motor puro y probado, más de 100 pruebas automáticas e integración c
 
 **Objetivo:** cumplir los objetivos de cada fase para dar el salto a la siguiente, sin quebrar por el camino.
 
-| Fase                              | Qué haces                                                  | Para pasar                                       |
-| --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ |
-| [1. Habitación](Fase1/habitacion) | Operas tu dinero, estudias y programas tu primer bot       | 100 de reputación                                |
-| [2. Garaje](Fase2/garaje)         | Repartes clientes entre tú, tu equipo y los bots           | 3 clientes contentos y 420 € en caja             |
-| [3. Oficina](Fase3/oficina)       | Contratas especialistas y te preparas para las auditorías  | 2 auditorías limpias, 65 de reputación y 9.000 € |
-| [4. Planta](Fase4/planta)         | Firmas contratos con fondos y nombras jefes que deciden    | 2 fondos en positivo y 75.000 € para el edificio |
-| [5. Torre](Fase5/torre)           | Repartes presupuesto entre seis plantas y pasas una crisis | 20 M€ gestionados, 80 de reputación y una crisis |
+| Fase                                    | Qué haces                                                  | Para pasar                                       |
+| --------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ |
+| [1. Habitación](juego/Fase1/habitacion) | Operas tu dinero, estudias y programas tu primer bot       | 100 de reputación                                |
+| [2. Garaje](juego/Fase2/garaje)         | Repartes clientes entre tú, tu equipo y los bots           | 3 clientes contentos y 420 € en caja             |
+| [3. Oficina](juego/Fase3/oficina)       | Contratas especialistas y te preparas para las auditorías  | 2 auditorías limpias, 65 de reputación y 9.000 € |
+| [4. Planta](juego/Fase4/planta)         | Firmas contratos con fondos y nombras jefes que deciden    | 2 fondos en positivo y 75.000 € para el edificio |
+| [5. Torre](juego/Fase5/torre)           | Repartes presupuesto entre seis plantas y pasas una crisis | 20 M€ gestionados, 80 de reputación y una crisis |
 
 ### Controles
 
@@ -129,30 +129,32 @@ npm run empaqueta        # deja en dist/ solo lo necesario para jugar
 ### Arquitectura
 
 ```
-index.html              Portada: muestra una fase cada vez
-Comun/
-├── js/escena.js        Motor gráfico: cámara, luces, brillo y piezas 3D
-├── js/dibujos.js       Personajes en pixel art
-├── js/sonido.js        Música y efectos
-├── js/guardado.js      La partida: un único JSON, revisado al cargar
-├── js/copia.js         Guardar la partida en un archivo y cargarla
-├── js/portada.js       Cambia de fase sin tener dos escenas en memoria
-├── js/pruebas.js       Panel de pruebas
-└── js/empresa/         Fases 2 a 5
-    ├── motor.js        Reglas: Motor.aplica(estado, acción) → estado nuevo
-    ├── mercado.js      Precios simulados, detrás de una interfaz
-    ├── datos.js        Clientes, fondos, personas, mejoras y dilemas
-    ├── historias.js    Arcos con memoria, rival y finales
-    ├── taller.js       Bots inventados por el jugador y su prueba
-    ├── automatico.js   El encargado de «Ver solo»
-    ├── guia.js         La guía del primer día
-    ├── sala.js         Lo común de las escenas: luces, gestos y paseos
-    ├── juego.js        La pantalla: estado, bucle y menú
-    └── pantalla-*.js   Una por pestaña: cuentas, mercado, equipo, sede, control, rótulos, cierre
-Fase1/ … Fase5/         El decorado de cada fase (la habitación tiene su propio motor puro)
-pruebas/                Motor, seguridad, guía, taller y recorrido en el navegador
+juego/                  Todo lo que se juega: es lo que se publica y se descarga
+├── index.html          Portada: muestra una fase cada vez
+├── Comun/
+│   ├── js/escena.js    Motor gráfico: cámara, luces, brillo y piezas 3D
+│   ├── js/dibujos.js   Personajes en pixel art
+│   ├── js/sonido.js    Música y efectos
+│   ├── js/guardado.js  La partida: un único JSON, revisado al cargar
+│   ├── js/copia.js     Guardar la partida en un archivo y cargarla
+│   ├── js/portada.js   Cambia de fase sin tener dos escenas en memoria
+│   ├── js/pruebas.js   Panel de pruebas
+│   └── js/empresa/     Fases 2 a 5
+│       ├── motor.js        Reglas: Motor.aplica(estado, acción) → estado nuevo
+│       ├── mercado.js      Precios simulados, detrás de una interfaz
+│       ├── datos.js        Clientes, fondos, personas, mejoras y dilemas
+│       ├── historias.js    Arcos con memoria, rival y finales
+│       ├── taller.js       Bots inventados por el jugador y su prueba
+│       ├── automatico.js   El encargado de «Ver solo»
+│       ├── guia.js         La guía del primer día
+│       ├── sala.js         Lo común de las escenas: luces, gestos y paseos
+│       ├── juego.js        La pantalla: estado, bucle y menú
+│       └── pantalla-*.js   Una por pestaña: cuentas, mercado, equipo, sede, control, rótulos, cierre
+└── Fase1/ … Fase5/     El decorado de cada fase (la habitación tiene su propio motor puro)
+pruebas/                Motor, habitación, seguridad, guía, taller y recorrido en el navegador
 herramientas/           Servidor local, páginas, equilibrio y empaquetado
 docs/                   Contrato de datos, seguridad e historia del proyecto
+media/                  Capturas y GIF de este README
 ```
 
 ```mermaid
@@ -193,12 +195,12 @@ cómo se evalúa si de verdad funciona.
 
 | Tema del curso                 | Dónde está en el código                                                                   | Qué hace                                                                                                                                                                                           |
 | ------------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Agentes**                    | [`automatico.js`](Comun/js/empresa/automatico.js)                                         | «Ver solo» es un agente: mira el estado, decide y propone acciones, sin cambiar nada él mismo. Sabe cuándo parar y dejarte decidir a ti.                                                           |
-| **Reglas**                     | [`taller.js`](Comun/js/empresa/taller.js)                                                 | Un bot del taller es una regla declarativa (_si ha bajado más de X % en una hora, compra; vende al ganar Y % o perder Z %_). Se guarda como datos y se interpreta; no es código.                   |
+| **Agentes**                    | [`automatico.js`](juego/Comun/js/empresa/automatico.js)                                   | «Ver solo» es un agente: mira el estado, decide y propone acciones, sin cambiar nada él mismo. Sabe cuándo parar y dejarte decidir a ti.                                                           |
+| **Reglas**                     | [`taller.js`](juego/Comun/js/empresa/taller.js)                                           | Un bot del taller es una regla declarativa (_si ha bajado más de X % en una hora, compra; vende al ganar Y % o perder Z %_). Se guarda como datos y se interpreta; no es código.                   |
 | **Algoritmos y su evaluación** | `Taller.prueba`                                                                           | Cada regla se prueba en 20 días de precios conocidos y 10 nuevos, y se compara con no hacer nada. Enseña el **sobreajuste**: lo que acierta en el pasado casi nunca lo hace en lo que no ha visto. |
-| **Estrategias**                | [`motor.js`](Comun/js/empresa/motor.js)                                                   | Los bots siguen estrategias de tendencia y de rebote. El acierto de cada persona del equipo depende de su talento, su formación y su cansancio: agotada, acierta como al azar.                     |
+| **Estrategias**                | [`motor.js`](juego/Comun/js/empresa/motor.js)                                             | Los bots siguen estrategias de tendencia y de rebote. El acierto de cada persona del equipo depende de su talento, su formación y su cansancio: agotada, acierta como al azar.                     |
 | **Simulación**                 | [`pruebas/jugador.js`](pruebas/jugador.js), [`equilibrio.js`](herramientas/equilibrio.js) | Tres jugadores simulados (cuidadoso, temerario y dejado) juegan miles de días con semilla para medir cuánto dura cada fase y quién gana. Con ellos ajusto la dificultad antes de tocar un número.  |
-| **Métodos numéricos**          | [`mercado.js`](Comun/js/empresa/mercado.js)                                               | Los precios siguen un paseo aleatorio con tendencia, volatilidad y noticias que los mueven, reproducible con su semilla.                                                                           |
+| **Métodos numéricos**          | [`mercado.js`](juego/Comun/js/empresa/mercado.js)                                         | Los precios siguen un paseo aleatorio con tendencia, volatilidad y noticias que los mueven, reproducible con su semilla.                                                                           |
 
 **Lo que midió el simulador** (`npm run equilibrio`): con el jugador cuidadoso el garaje pasa de unos 44 a
 unos 30 minutos tras ajustar la meta, y quien arriesga de más quiebra en la oficina 8 de cada 10 veces. En
