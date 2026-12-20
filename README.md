@@ -43,7 +43,11 @@ Todo el dinero es ficticio y los precios son simulados. No es una herramienta de
 
 ## Jugar
 
-Necesitas Java 21 o Node 20. Desde la carpeta del proyecto, con uno de los dos:
+**Sin instalar nada:** descarga el zip de la última versión en
+[Releases](../../releases), descomprímelo y abre `index.html` con Chrome, Edge o Brave. Funciona sin
+internet.
+
+**Desde el código**, necesitas Java 21 o Node 20. Desde la carpeta del proyecto, con uno de los dos:
 
 ```bash
 jwebserver -p 8000   # incluido con Java 21
@@ -56,6 +60,13 @@ qué hacer.
 
 ¿Solo quieres mirar? Pulsa **Ver solo**: la empresa trabaja por su cuenta a cámara rápida y se para
 cuando hay un dilema que resolver. No compra ni contrata por ti.
+
+### Publicar una versión
+
+- **Descarga:** sube una etiqueta (`git tag v1.0.0 && git push origin v1.0.0`). GitHub pasa todas las
+  pruebas, empaqueta el juego con `npm run empaqueta` y crea la versión con el zip.
+- **Web:** en GitHub, _Settings → Pages → Source: GitHub Actions_, y luego _Actions → Web → Run
+  workflow_. La web queda pública aunque el repositorio no lo sea, así que solo se lanza a mano.
 
 ## Panel de pruebas
 

@@ -1,0 +1,29 @@
+# Al subir una etiqueta como v1.0.0: pasa todas las pruebas, empaqueta el juego y crea una versión
+# en GitHub con el zip para descargar.
+name: Versión
+permissions:
+  contents: write
+on:
+  push:
+    tags: ['v*']
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run comprueba
+      - run: npm run test:navegador
+      - run: npm run empaqueta
+      - run: cd dist && zip -qr "../mesa-de-bots-${GITHUB_REF_NAME}.zip" .
+      - run: >
+          gh release create "$GITHUB_REF_NAME" "mesa-de-bots-${GITHUB_REF_NAME}.zip"
+          --title "Mesa de bots $GITHUB_REF_NAME"
+          --notes "Descarga el zip, descomprímelo y abre index.html con Chrome, Edge o Brave. No hace falta instalar nada."
+        env:
+          GH_TOKEN: ${{ github.token }}

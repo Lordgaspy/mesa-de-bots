@@ -8,15 +8,18 @@ function cambiarFase(numero) {
   setTimeout(() => marco.contentWindow.location.replace(new URL(ruta, location.href)), 450);
 }
 marco.onload = () => marco.classList.remove('sale');
+// La fase de dentro avisa cuando está lista y cuando quiere saltar a otra. Solo se hace caso a
+// mensajes del propio marco con la forma esperada.
+let hay = false;
+addEventListener('message', (e) => {
+  const d = e.data;
+  if (e.source !== marco.contentWindow || !d || d.juego !== 'mesa-de-bots') return;
+  if (d.lista) hay = true;
+  if (Number.isInteger(d.fase) && RUTAS[d.fase]) cambiarFase(d.fase);
+});
 cambiarFase(Guardado.lee().fase);
-// Si a los 10 segundos no hay juego dentro del marco, se ofrece el enlace directo
+// Si a los 10 segundos no ha avisado ninguna fase, se ofrece el enlace directo
 setTimeout(() => {
-  let hay = false;
-  try {
-    hay = !!marco.contentDocument.getElementById('app');
-  } catch {
-    // Un marco de otro sitio no se puede mirar
-  }
   marco.hidden = !hay;
   document.getElementById('aviso').hidden = hay;
 }, 10000);

@@ -59,7 +59,7 @@ const ESCENAS = ['garaje', 'oficina', 'plantaCorporativa', 'torre'];
 const comunes = Object.fromEntries([...COMPARTIDOS, ...DATOS, ...ESCENAS].map((n) => [n, 'readonly']));
 
 export default [
-  { ignores: ['node_modules/', 'Comun/lib/'] },
+  { ignores: ['node_modules/', 'Comun/lib/', 'dist/'] },
   js.configs.recommended,
   {
     files: ['Comun/js/**/*.js', 'Fase*/**/js/*.js'],
