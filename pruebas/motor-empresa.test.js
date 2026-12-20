@@ -58,7 +58,7 @@ test('misma semilla y mismas acciones, mismo resultado', () => {
 test('de la habitación se conserva lo ganado, con límites', () => {
   assert.equal(Motor.nueva({ dinero: 1100 }).caja, 380);
   assert.equal(Motor.nueva({ dinero: 200 }).caja, 200);
-  assert.equal(Motor.nueva({ dinero: 9000 }).caja, 600);
+  assert.equal(Motor.nueva({ dinero: 9000 }).caja, 380);
   assert.equal(Motor.nueva({ socio: 'leo' }).equipo[0].id, 'leo');
 });
 

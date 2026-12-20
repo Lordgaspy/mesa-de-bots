@@ -18,7 +18,7 @@ const Motor = (() => {
   const DIAS_AUDITORIA = { 3: 3, 4: 4, 5: 4 };
   const MAX_CUENTAS = { 2: 4, 3: 6, 4: 7, 5: 12 };
   const METAS = {
-    2: { contentos: 3, caja: 660 },
+    2: { contentos: 3, caja: 420 },
     3: { auditorias: 2, reputacion: 65, caja: 9000 },
     4: { fondos: 2, caja: 75000 },
     5: { gestionado: 20e6, reputacion: 80, niveles: 3, crisis: 1 },
@@ -93,7 +93,7 @@ const Motor = (() => {
   const limiteCuentas = (e, p) => (p.area === 'operaciones' ? 5 : 2);
   const cuentasDe = (e, gestor) => e.cuentas.filter((c) => c.gestor === gestor);
   // Cuánto pesa el talento frente al azar. Es el mando principal de la dificultad
-  const DESTREZA = 0.5;
+  const DESTREZA = 0.3;
   function acierto(e, p) {
     const base = PERSONAS[p.id].acierto + 0.03 * e.mejoras.curso + 0.015 * p.nivel + (p.area ? 0.03 : 0);
     return 0.4 + (base - 0.4) * DESTREZA * Math.min(1, p.animo / 55); // cansado, acierta como al azar
@@ -269,7 +269,7 @@ const Motor = (() => {
       dia: 1,
       momento: 'abierto', // o 'cerrado', entre el cierre y la noche
       // La fianza y las mesas se llevan casi todo: lo que ganaste de más lo conservas
-      caja: Math.round(entre(280 + ((previa.dinero ?? 1000) - 1000), 200, 600) + extra),
+      caja: Math.round(entre(280 + ((previa.dinero ?? 1000) - 1000), 200, 380) + extra),
       deuda: 0,
       impagos: 0,
       experiencia: 0,

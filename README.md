@@ -18,7 +18,7 @@ Todo el dinero es ficticio y los precios son simulados. No es una herramienta de
 | Fase                              | Qué haces                                                  | Para pasar                                       |
 | --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ |
 | [1. Habitación](Fase1/habitacion) | Operas tu dinero, estudias y programas tu primer bot       | 100 de reputación                                |
-| [2. Garaje](Fase2/garaje)         | Repartes clientes entre tú, tu equipo y los bots           | 3 clientes contentos y 660 € en caja             |
+| [2. Garaje](Fase2/garaje)         | Repartes clientes entre tú, tu equipo y los bots           | 3 clientes contentos y 420 € en caja             |
 | [3. Oficina](Fase3/oficina)       | Contratas especialistas y te preparas para las auditorías  | 2 auditorías limpias, 65 de reputación y 9.000 € |
 | [4. Planta](Fase4/planta)         | Firmas contratos con fondos y nombras jefes que deciden    | 2 fondos en positivo y 75.000 € para el edificio |
 | [5. Torre](Fase5/torre)           | Repartes presupuesto entre seis plantas y pasas una crisis | 20 M€ gestionados, 80 de reputación y una crisis |
