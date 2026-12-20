@@ -56,13 +56,13 @@ test('todas las páginas llevan su política de seguridad y ningún script en l�
 
 test('los textos del jugador nunca se escriben como HTML sin limpiar', () => {
   // El único texto libre que escribe el jugador es el nombre de sus bots: debe pasar por Taller.limpia
-  const juego = lee('Comun/js/empresa/juego.js');
+  const diario = lee('Comun/js/empresa/pantalla-control.js');
   const motor = lee('Comun/js/empresa/motor.js');
   assert.match(motor, /e\.taller = .*Taller\.limpia/);
   assert.match(motor, /e\.taller\[indice\] = Taller\.limpia\(regla\)/);
   assert.match(lee('Comun/js/empresa/taller.js'), /replace\(\/\[<>&"\]\/g, ''\)/);
   for (const r of JUEGO) assert.doesNotMatch(lee(r), /innerHTML\s*=[^;]*\.diario/, r);
-  assert.ok(juego.includes("crea('li', '', x)"), 'el diario se escribe como texto');
+  assert.ok(diario.includes("crea('li', '', x)"), 'el diario se escribe como texto');
 });
 
 test('no hay contraseñas, claves ni tokens en el historial de git', () => {
