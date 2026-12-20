@@ -704,3 +704,183 @@ const PAL = {
     ],
   ],
 };
+
+// ---------- Motor puro ----------
+// La pantalla no cambia el estado: pide una acción y recibe otro estado nuevo, sin tocar el de
+// entrada. Así se puede probar, repetir con la misma semilla y, más adelante, llevar a un servidor.
+// Los mensajes del motor llegan en una lista ([tipo, texto]) y se apuntan en el registro.
+const hora = (S) => Math.floor(mod(S) / 60) + ':' + String(mod(S) % 60).padStart(2, '0');
+function anota(S, t) {
+  S.log.unshift(`Día ${1 + Math.floor(S.t / 1440)}, ${hora(S)}: ${t}`);
+  S.log.length = Math.min(30, S.log.length);
+}
+const ACCIONES = {
+  // El reloj de la partida avanza un minuto; el de verdad suma segundos y experiencia
+  // dormido: 1 al dormir de verdad (sin revisión de las 4 horas); true al saltar días en pruebas
+  paso: (S, a, say) => step(S, say, a.dormido === 1 || a.dormido === true ? a.dormido : undefined),
+  tiempo: (S, a) => {
+    S.secs += a.dt;
+    S.xp += rate(S) * a.dt;
+  },
+  estudiar: (S) => {
+    const v = click(S);
+    S.xp += v;
+    S.clk++;
+    return v;
+  },
+  comprar: (S, a) => buy(S, a.activo, a.cuanto),
+  vender: (S, a) => sell(S, a.activo),
+  limites: (S, a) => {
+    S.a[a.activo][a.campo] = a.valor;
+    S.dec++;
+  },
+  contratar: (S, a) => hire(S, a.id) && ++S.dec,
+  tienda: (S, a) => shop(S, a.id) && ++S.dec,
+  comprarBot: (S) => {
+    if (S.xp < BOTC || S.bot.own) return 0;
+    S.xp -= BOTC;
+    S.bot.own = 1;
+    return 1;
+  },
+  ajustarBot: (S, a) => {
+    S.bot[a.campo] = a.valor;
+    S.dec++;
+  },
+  // Enciende o apaga el bot. Devuelve qué pasó y, al apagar, lo ganado en la tanda
+  bot: (S) => {
+    S.dec++;
+    if (S.bot.on) {
+      const r = botV(S) - S.bot.st;
+      return { apagado: true, ok: botOff(S), r };
+    }
+    return { apagado: false, ok: botOn(S) };
+  },
+  // Antes de dormir: el bot pasa la noche en Bitcoin
+  botNoche: (S) => {
+    if (S.bot.on && !botOff(S)) return 'igual';
+    S.bot.a = 0;
+    if (!botOn(S)) return 'sinEfectivo';
+    S.dec++;
+    return 'encendido';
+  },
+  mejorar: (S, a) => {
+    const u = U[a.id];
+    const c = cost(S, u);
+    if (S.xp < c || S.up[u.k] >= u.m) return 0;
+    S.xp -= c;
+    S.up[u.k]++;
+    return 1;
+  },
+  publicar: (S) => {
+    const c = pubC(S);
+    if (S.xp < c) return 0;
+    S.xp -= c;
+    S.pub++;
+    addRep(S, 4, 'Publicar un análisis');
+    return 1;
+  },
+  trabajar: (S, a, say) => work(S, say) && ++S.dec,
+  ducha: (S, a, say) => {
+    shower(S, say);
+    S.dec++;
+  },
+  cafe: (S) => coffee(S) && ++S.dec,
+  // Duerme hasta las 8:30: se despierta, descansa y pasa la revisión
+  dormir: (S, a, say) => {
+    do step(S, say, 1);
+    while (mod(S) !== 510);
+    const x = wake(S);
+    review(S, say);
+    return x;
+  },
+  abreDilema: (S) => {
+    S.seen++;
+  },
+  decidir: (S, a) => {
+    const d = a.dilema === 'socio' ? PAL : D[a.dilema];
+    d.o[a.opcion][2](S);
+    S.dec++;
+  },
+  ganar: (S) => {
+    if (S.won || S.rep < WIN) return 0;
+    S.won = 1;
+    return 1;
+  },
+  nota: (S) => {
+    S.notaFinal = report(S).m;
+    return S.notaFinal;
+  },
+  introVista: (S) => {
+    S.intro = 1;
+  },
+  sello: (S, a) => {
+    S.at = a.cuando;
+  },
+  // Al volver tras un rato fuera, los cursos han rendido algo
+  vuelta: (S, a) => {
+    const x = rate(S) * a.fuera * 0.05;
+    if (a.fuera <= 120 || x < 1) return 0;
+    S.xp += x;
+    return x;
+  },
+  anota: (S, a) => anota(S, a.texto),
+};
+const entero = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
+const positivo = (x, max = Infinity) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max;
+// Qué valores admite cada ajuste del bot: mercado, estrategia, dinero y límite de pérdida
+const CAMPOS_BOT = {
+  a: (v) => entero(v, A.length),
+  s: (v) => entero(v, STR.length),
+  cap: (v) => positivo(v, 1e6),
+  lim: (v) => positivo(v, 100),
+};
+// Lo que no encaja se rechaza antes de tocar nada
+const REVISA = {
+  tiempo: (S, a) => positivo(a.dt, 10),
+  comprar: (S, a) => entero(a.activo, A.length) && positivo(a.cuanto) && a.cuanto > 0,
+  vender: (S, a) => entero(a.activo, A.length),
+  limites: (S, a) => entero(a.activo, A.length) && ['sl', 'tp'].includes(a.campo) && positivo(a.valor, 100),
+  contratar: (S, a) => entero(a.id, ADV.length),
+  tienda: (S, a) => entero(a.id, CASA.length),
+  ajustarBot: (S, a) => Object.hasOwn(CAMPOS_BOT, a.campo) && CAMPOS_BOT[a.campo](a.valor),
+  mejorar: (S, a) => entero(a.id, U.length),
+  decidir: (S, a) => {
+    const d = a.dilema === 'socio' ? PAL : D[a.dilema];
+    return !!d && entero(a.opcion, d.o.length);
+  },
+  sello: (S, a) => positivo(a.cuando),
+  vuelta: (S, a) => positivo(a.fuera, 28800),
+  anota: (S, a) => typeof a.texto === 'string' && a.texto.length <= 600,
+};
+function aplica(S, accion, { azar, callado = false } = {}) {
+  const hacer = accion && Object.hasOwn(ACCIONES, accion.tipo) && ACCIONES[accion.tipo];
+  if (!hacer) return { estado: S, mensajes: [], error: 'Acción desconocida' };
+  if (Object.hasOwn(REVISA, accion.tipo) && !REVISA[accion.tipo](S, accion))
+    return { estado: S, mensajes: [], error: 'Acción no válida' };
+  const estado = structuredClone(S);
+  const mensajes = [];
+  const antes = rnd;
+  if (azar) rnd = azar;
+  try {
+    const valor = hacer(estado, accion, (k, t) => mensajes.push([k, t]));
+    if (!callado) for (const [, t] of mensajes) anota(estado, t);
+    return { estado, mensajes, valor };
+  } finally {
+    rnd = antes;
+  }
+}
+// Una partida guardada se completa con lo que falte y se limpia de lo que no debe estar
+function carga(guardada) {
+  const S = { ...fresh(), ...structuredClone(guardada) };
+  S.log = S.log
+    .filter((x) => typeof x === 'string')
+    .slice(0, 30)
+    .map((t) => t.replace(/Norvia/g, 'Pixunte').replace(/Solaria/g, 'Kilovento'));
+  S.why = S.why.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'string');
+  S.nl = S.nl.filter((x) => typeof x === 'string');
+  S.up = { ...fresh().up, ...S.up };
+  S.casa = { ...fresh().casa, ...S.casa };
+  if (guardada.nn == null) S.nn = S.t + 20;
+  return S;
+}
+const Habitacion = { aplica, carga, acciones: Object.keys(ACCIONES) };
