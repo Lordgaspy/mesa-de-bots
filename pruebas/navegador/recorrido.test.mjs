@@ -164,7 +164,8 @@ for (const pantalla of Object.keys(PANTALLAS)) {
       await juego.locator('#reloj-20').click();
       await pagina.waitForTimeout(1200);
       await responde(juego, pagina);
-      await juego.locator('#s0').click();
+      // A x20 puede abrirse un diálogo justo ahora: se pausa sin depender de que no haya ninguno encima
+      await juego.locator('#s0').dispatchEvent('click');
       await responde(juego, pagina);
       const antes = (await partidaGuardada()).empresa.dia;
       await juego.locator('#pruebas #semana').click();
