@@ -59,10 +59,10 @@ const ESCENAS = ['garaje', 'oficina', 'plantaCorporativa', 'torre'];
 const comunes = Object.fromEntries([...COMPARTIDOS, ...DATOS, ...ESCENAS].map((n) => [n, 'readonly']));
 
 export default [
-  { ignores: ['node_modules/', 'Comun/lib/', 'dist/'] },
+  { ignores: ['node_modules/', 'juego/Comun/lib/', 'dist/'] },
   js.configs.recommended,
   {
-    files: ['Comun/js/**/*.js', 'Fase*/**/js/*.js'],
+    files: ['juego/**/js/**/*.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, ...comunes } },
     rules: {
       'no-empty': ['error', { allowEmptyCatch: true }],
@@ -74,11 +74,11 @@ export default [
   },
   {
     // La habitación es código de la primera versión: su motor y su pantalla comparten muchos nombres
-    files: ['Fase1/habitacion/js/*.js'],
+    files: ['juego/Fase1/habitacion/js/*.js'],
     rules: { 'no-undef': 'off' },
   },
   {
-    files: ['pruebas/**/*.js', 'herramientas/*.js', 'Fase*/**/pruebas/*.js'],
+    files: ['pruebas/**/*.js', 'herramientas/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },
   {

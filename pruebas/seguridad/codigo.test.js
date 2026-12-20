@@ -12,12 +12,14 @@ const recorre = (dir, filtro) =>
     if (['node_modules', '.git', 'lib'].includes(n)) return [];
     return statSync(path.join(RAIZ, r)).isDirectory() ? recorre(r, filtro) : filtro(r) ? [r] : [];
   });
-const JUEGO = ['Comun', 'Fase1', 'Fase2', 'Fase3', 'Fase4', 'Fase5'].flatMap((d) =>
-  recorre(d, (r) => r.endsWith('.js') && !r.includes('pruebas')),
-);
+const JUEGO = ['Comun', 'Fase1', 'Fase2', 'Fase3', 'Fase4', 'Fase5']
+  .map((d) => 'juego/' + d)
+  .flatMap((d) => recorre(d, (r) => r.endsWith('.js') && !r.includes('pruebas')));
 const PAGINAS = [
-  'index.html',
-  ...['Fase1', 'Fase2', 'Fase3', 'Fase4', 'Fase5'].flatMap((d) => recorre(d, (r) => r.endsWith('.html'))),
+  'juego/index.html',
+  ...['Fase1', 'Fase2', 'Fase3', 'Fase4', 'Fase5'].flatMap((d) =>
+    recorre('juego/' + d, (r) => r.endsWith('.html')),
+  ),
 ];
 const lee = (r) => readFileSync(path.join(RAIZ, r), 'utf8');
 
@@ -56,11 +58,11 @@ test('todas las páginas llevan su política de seguridad y ningún script en l�
 
 test('los textos del jugador nunca se escriben como HTML sin limpiar', () => {
   // El único texto libre que escribe el jugador es el nombre de sus bots: debe pasar por Taller.limpia
-  const diario = lee('Comun/js/empresa/pantalla-control.js');
-  const motor = lee('Comun/js/empresa/motor.js');
+  const diario = lee('juego/Comun/js/empresa/pantalla-control.js');
+  const motor = lee('juego/Comun/js/empresa/motor.js');
   assert.match(motor, /e\.taller = .*Taller\.limpia/);
   assert.match(motor, /e\.taller\[indice\] = Taller\.limpia\(regla\)/);
-  assert.match(lee('Comun/js/empresa/taller.js'), /replace\(\/\[<>&"\]\/g, ''\)/);
+  assert.match(lee('juego/Comun/js/empresa/taller.js'), /replace\(\/\[<>&"\]\/g, ''\)/);
   for (const r of JUEGO) assert.doesNotMatch(lee(r), /innerHTML\s*=[^;]*\.diario/, r);
   assert.ok(diario.includes("crea('li', '', x)"), 'el diario se escribe como texto');
 });
