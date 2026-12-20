@@ -86,7 +86,7 @@ const Snd = creaSonido();
   });
   $('assets').innerHTML = A.map(
     (x, i) =>
-      `<div class="card asset" id="as${i}"><div class="row"><div><h3><button id="an${i}" aria-label="Ver ${x.n} en el monitor">${x.n}</button></h3><p id="ad${i}">${x.d}</p></div><div class="price"><span id="ap${i}"></span><small id="ac${i}"></small></div></div><p id="ah${i}"></p><div class="act"><button class="gold" id="ab${i}">Comprar</button><button id="av${i}">Vender todo</button></div><div class="act" id="ao${i}"><label>Vender si cae<select id="al${i}"><option value="0">Nunca</option><option value="2">2 %</option><option value="4">4 %</option><option value="7">7 %</option></select></label><label>Vender si sube<select id="at${i}"><option value="0">Nunca</option><option value="3">3 %</option><option value="6">6 %</option><option value="10">10 %</option></select></label></div></div>`,
+      `<div class="card asset" id="as${i}"><div class="row"><div><h3><button id="an${i}" aria-label="Ver ${x.n} en el monitor">${x.n}</button> <span class="pron" id="aq${i}" hidden></span></h3><p id="ad${i}">${x.d}</p></div><div class="price"><span id="ap${i}"></span><small id="ac${i}"></small></div></div><p id="ah${i}"></p><div class="act"><button class="gold" id="ab${i}">Comprar</button><button id="av${i}">Vender todo</button></div><div class="act" id="ao${i}"><label>Vender si cae<select id="al${i}"><option value="0">Nunca</option><option value="2">2 %</option><option value="4">4 %</option><option value="7">7 %</option></select></label><label>Vender si sube<select id="at${i}"><option value="0">Nunca</option><option value="3">3 %</option><option value="6">6 %</option><option value="10">10 %</option></select></label></div></div>`,
   ).join('');
   $('ba').innerHTML = A.map((x, i) => `<option value="${i}">${x.n}</option>`).join('');
   $('ups').innerHTML =
@@ -128,7 +128,10 @@ const Snd = creaSonido();
       return '¿Vas justo de efectivo? En Mejoras puedes hacer un turno y cobrar 30 €.';
     if (!pos && !S.bot.on && !S.ops)
       return 'Compra 100 € de algo. La bolsa abre a las 9:00; Bitcoin no cierra.';
-    if (!S.bot.own) return 'Con 40 de experiencia programas tu primer bot.';
+    if (!S.bot.own)
+      return S.xp >= BOTC
+        ? 'Ya puedes programar tu primer bot: ve a la pestaña Bot.'
+        : `Con ${BOTC} de experiencia programas tu primer bot.`;
     if (!S.bot.on) return 'Pon el bot en marcha: elige mercado, estrategia y límite.';
     if (S.bot.blk) return 'El bot está bloqueado. Recupera el dinero y decide si vuelve a entrar.';
     if (mod(S) >= 1050 || mod(S) < 540)
@@ -163,10 +166,13 @@ const Snd = creaSonido();
       set('ap' + i, eur(a.px));
       set('ac' + i, pc(c));
       cls('ac' + i, c);
-      set(
-        'ad' + i,
-        x.d + (S.up.piz ? ['. Probable bajada', '. Probable lateral', '. Probable subida'][a.say + 1] : ''),
-      );
+      set('ad' + i, x.d);
+      // Pronóstico de la pizarra: una etiqueta de color junto al nombre, que se ve bien en el móvil
+      $('aq' + i).hidden = !S.up.piz;
+      if (S.up.piz) {
+        set('aq' + i, ['▼ Baja', '= Lateral', '▲ Sube'][a.say + 1]);
+        $('aq' + i).className = 'pron ' + ['baja', 'lateral', 'sube'][a.say + 1];
+      }
       set('ah' + i, a.u ? `Tienes ${eur(v)} (${sg(v - a.c)})` : o ? '' : 'Cerrado hasta las 9:00');
       $('ao' + i).hidden = !a.u;
       [

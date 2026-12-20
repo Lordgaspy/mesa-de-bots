@@ -179,8 +179,11 @@ button:disabled {
   pointer-events: auto;
 }
 .sp button {
-  min-width: 42px;
-  padding: 4px 6px;
+  /* Más pequeños que el resto: no deben tapar la escena */
+  min-width: 36px;
+  min-height: 36px;
+  padding: 2px 6px;
+  font-size: 14px;
   background: #2e2525dd;
 }
 .sp [aria-pressed='true'] {
@@ -608,4 +611,25 @@ dialog button small {
   width: 100%;
   min-height: 1.2em;
   font-size: 0.85em;
+}
+
+/* Pronóstico de la pizarra en la habitación */
+.pron {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 800;
+  vertical-align: middle;
+  color: #fff;
+}
+.pron.sube {
+  background: #14805a;
+}
+.pron.baja {
+  background: #b8321f;
+}
+.pron.lateral {
+  background: #6b5a50;
 }
