@@ -21,9 +21,20 @@ const Snd = creaSonido();
     acc = 0,
     busy = false,
     saved = 0;
+  // El estado solo cambia a través del motor: cada acción devuelve una partida nueva
+  const haz = (tipo, datos = {}) => {
+    const r = Habitacion.aplica(S, { tipo, ...datos });
+    if (r.error) return null;
+    S = r.estado;
+    r.mensajes.forEach(([k, t]) => efectos(k, t));
+    return r.valor;
+  };
+  // Lo que dice la pantalla también queda apuntado en la partida
   const say = (k, t) => {
-    S.log.unshift(`Día ${1 + Math.floor(S.t / 1440)}, ${hm()}: ${t}`);
-    S.log.length = Math.min(30, S.log.length);
+    S = Habitacion.aplica(S, { tipo: 'anota', texto: t }).estado;
+    efectos(k, t);
+  };
+  const efectos = (k, t) => {
     drawLog();
     if (k === 'win') Room.mood('win');
     if (k === 'blk') Room.mood('sad');
@@ -320,9 +331,7 @@ const Snd = creaSonido();
       }),
   );
   $('study').onclick = () => {
-    const v = click(S);
-    S.xp += v;
-    S.clk++;
+    const v = haz('estudiar');
     Room.boost();
     Snd.play('key');
     pop('+' + nf(v, v % 1 ? 1 : 0));
@@ -337,13 +346,13 @@ const Snd = creaSonido();
       draw();
     };
     $('ab' + i).onclick = () => {
-      const e = buy(S, i, amt || S.cash);
+      const e = haz('comprar', { activo: i, cuanto: amt || S.cash });
       if (e) say('op', `Compras ${eur(e)} de ${x.n}.`);
       sel = i;
       draw();
     };
     $('av' + i).onclick = () => {
-      const r = sell(S, i);
+      const r = haz('vender', { activo: i });
       if (r === null) return;
       say(r > 0 ? 'win' : 'op', `Vendes ${x.n} con ${sg(r)}.`);
       pop(sg(r));
@@ -353,8 +362,7 @@ const Snd = creaSonido();
   });
   ADV.forEach((v, k) => {
     $('vb' + k).onclick = () => {
-      if (hire(S, k)) {
-        S.dec++;
+      if (haz('contratar', { id: k })) {
         say('op', `Contratas a ${v.n} durante un día.`);
         draw();
       }
@@ -376,9 +384,7 @@ const Snd = creaSonido();
     );
   };
   $('bbuy').onclick = () => {
-    if (S.xp < BOTC) return;
-    S.xp -= BOTC;
-    S.bot.own = 1;
+    if (!haz('comprarBot')) return;
     say('win', 'Tu primer bot ya está en la mesa.');
     draw();
   };
@@ -390,40 +396,30 @@ const Snd = creaSonido();
   ].forEach(
     ([k, p]) =>
       ($(k).onchange = (e) => {
-        S.bot[p] = +e.target.value;
-        S.dec++;
+        haz('ajustarBot', { campo: p, valor: +e.target.value });
         e.target.blur();
         draw();
       }),
   );
   $('bgo').onclick = () => {
-    const b = S.bot;
-    if (b.on) {
-      const r = botV(S) - b.st;
-      if (botOff(S)) say('op', `Paras el bot: ${sg(r)} en esta tanda.`);
-    } else if (botOn(S)) {
-      sel = b.a;
-      say('op', `El bot empieza con ${eur(b.st)} en ${A[b.a].n}.`);
+    const r = haz('bot');
+    if (r?.apagado) {
+      if (r.ok) say('op', `Paras el bot: ${sg(r.r)} en esta tanda.`);
+    } else if (r?.ok) {
+      sel = S.bot.a;
+      say('op', `El bot empieza con ${eur(S.bot.st)} en ${A[S.bot.a].n}.`);
     }
-    S.dec++;
     draw();
   };
   U.forEach(
     (u, i) =>
       ($('ub' + i).onclick = () => {
-        const c = cost(S, u);
-        if (S.xp < c || S.up[u.k] >= u.m) return;
-        S.xp -= c;
-        S.up[u.k]++;
+        if (!haz('mejorar', { id: i })) return;
         draw();
       }),
   );
   $('pub').onclick = () => {
-    const c = pubC(S);
-    if (S.xp < c) return;
-    S.xp -= c;
-    S.pub++;
-    addRep(S, 4, 'Publicar un análisis');
+    if (!haz('publicar')) return;
     say('rev', 'Publicas un análisis (+4).');
     draw();
   };
@@ -436,7 +432,7 @@ const Snd = creaSonido();
         `Mesa de bots, nivel 1: ${R.t} (${nf(R.m, 1)}). ` +
         R.g.map((x) => `${x[0]} ${nf(x[1], 1)}`).join(', ') +
         `. ${mins(S.secs)} de juego.`;
-    S.notaFinal = R.m;
+    haz('nota');
     ask(R.t + ': ' + nf(R.m, 1), '', [
       ['Ir al garaje', 'Empieza el segundo nivel', alGaraje],
       [
@@ -497,8 +493,7 @@ const Snd = creaSonido();
   };
   $('win').onclick = () => {
     if (S.won) return finale();
-    if (S.rep < WIN) return;
-    S.won = 1;
+    if (!haz('ganar')) return;
     busy = true;
     Room.mood('win', 3);
     Room.end(1);
@@ -510,8 +505,7 @@ const Snd = creaSonido();
   CASA.forEach(
     (c, i) =>
       ($('cb' + i).onclick = () => {
-        if (shop(S, i)) {
-          S.dec++;
+        if (haz('tienda', { id: i })) {
           say('win', `Estrenas: ${c.n.toLowerCase()}.`);
           draw();
         }
@@ -524,12 +518,11 @@ const Snd = creaSonido();
     setTimeout(
       () => {
         const n = net(S),
-          ok = work(S, say);
+          ok = haz('trabajar');
         $('veil').classList.remove('on');
         busy = false;
         last = Date.now();
         if (ok) {
-          S.dec++;
           ask(
             'Fin del turno',
             `Cobras ${eur(JOB)}. Mientras trabajabas, tus inversiones cambiaron ${sg(net(S) - n - JOB)}.`,
@@ -543,14 +536,12 @@ const Snd = creaSonido();
   };
   A.forEach((x, i) => {
     $('al' + i).onchange = (e) => {
-      S.a[i].sl = +e.target.value;
-      S.dec++;
+      haz('limites', { activo: i, campo: 'sl', valor: +e.target.value });
       e.target.blur();
       draw();
     };
     $('at' + i).onchange = (e) => {
-      S.a[i].tp = +e.target.value;
-      S.dec++;
+      haz('limites', { activo: i, campo: 'tp', valor: +e.target.value });
       e.target.blur();
       draw();
     };
@@ -573,8 +564,7 @@ const Snd = creaSonido();
     Snd.play('agua');
     setTimeout(
       () => {
-        shower(S, say);
-        S.dec++;
+        haz('ducha');
         $('veil').classList.remove('on');
         busy = false;
         last = Date.now();
@@ -585,8 +575,7 @@ const Snd = creaSonido();
     );
   };
   $('caf').onclick = () => {
-    if (coffee(S)) {
-      S.dec++;
+    if (haz('cafe')) {
       say('op', 'Café cargado: aguantas despierto hasta las 5:00.');
       draw();
     }
@@ -608,12 +597,9 @@ const Snd = creaSonido();
           'Ponerlo en Bitcoin y dormir',
           `Con ${b.cap} € y límite del ${b.lim} %`,
           () => {
-            if (b.on && !botOff(S)) return bed();
-            b.a = 0;
-            if (botOn(S)) {
-              S.dec++;
-              say('op', `El bot pasa la noche en Bitcoin con ${eur(b.st)}.`);
-            } else say('op', 'No queda efectivo para el bot.');
+            const r = haz('botNoche');
+            if (r === 'encendido') say('op', `El bot pasa la noche en Bitcoin con ${eur(S.bot.st)}.`);
+            else if (r === 'sinEfectivo') say('op', 'No queda efectivo para el bot.');
             bed();
           },
         ],
@@ -629,13 +615,10 @@ const Snd = creaSonido();
     setTimeout(
       () => {
         const n = net(S);
-        do step(S, say, 1);
-        while (mod(S) !== 510);
+        const x = haz('dormir');
         $('veil').classList.remove('on');
         busy = false;
         last = Date.now();
-        const x = wake(S);
-        review(S, say);
         ask(
           'Buenos días',
           `${x ? `Has descansado: +${x} de experiencia. ` : ''}Mientras dormías tu patrimonio cambió ${sg(net(S) - n)}. La bolsa abre en 30 minutos de juego.`,
@@ -718,7 +701,7 @@ const Snd = creaSonido();
     $('intro').hidden = false;
     const end = () => {
         clearTimeout(tm);
-        S.intro = 1;
+        haz('introVista');
         $('intro').hidden = true;
         Room.focus(0);
         busy = false;
@@ -740,20 +723,19 @@ const Snd = creaSonido();
     go();
   }
   function save() {
-    S.at = Date.now();
+    haz('sello', { cuando: Date.now() });
     Guardado.guarda({ habitacion: S });
   }
-  const choose = (d) => {
+  const choose = (d, dilema) => {
     Room.mood('think', 600);
     ask(
       d.q,
       d.x,
-      d.o.map(([a, b, f]) => [
+      d.o.map(([a, b], opcion) => [
         a,
         b,
         () => {
-          S.dec++;
-          f(S);
+          haz('decidir', { dilema, opcion });
           Room.mood('', 0);
           say('op', d.q + ' ' + a + '.');
         },
@@ -765,12 +747,11 @@ const Snd = creaSonido();
       dt = Math.min(1.5, (now - last) / 1000);
     last = now;
     if (busy || document.hidden) return;
-    S.secs += dt;
-    S.xp += rate(S) * dt;
+    haz('tiempo', { dt });
     acc += dt * sp * 2;
     while (acc >= 1 && !busy) {
       acc--;
-      step(S, say);
+      haz('paso');
       if (late(S)) {
         say('op', 'Te quedas dormido en la silla.');
         bed();
@@ -778,9 +759,10 @@ const Snd = creaSonido();
       }
       const d = D[S.seen];
       if (d && S.t >= d.t) {
-        S.seen++;
-        choose(d);
-      } else if (S.pal === null && S.rep >= 45 && S.bot.own) choose(PAL);
+        const dilema = S.seen;
+        haz('abreDilema');
+        choose(d, dilema);
+      } else if (S.pal === null && S.rep >= 45 && S.bot.own) choose(PAL, 'socio');
     }
     if (now - saved > 5000) {
       saved = now;
@@ -792,15 +774,8 @@ const Snd = creaSonido();
     const s = Guardado.lee().habitacion;
     const valida = s?.v === 1 && Guardado.encaja(fresh(), s);
     if (s && !valida) Guardado.aparta(s); // dañada o manipulada: se guarda aparte y se empieza de cero
-    S = valida ? { ...fresh(), ...s } : fresh();
-    // Las listas de texto vacías en el modelo no se pueden comprobar con él: se filtran aquí
-    S.log = S.log.filter((x) => typeof x === 'string').slice(0, 30);
-    S.why = S.why.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'string');
-    S.nl = S.nl.filter((x) => typeof x === 'string');
-    S.up = { ...fresh().up, ...S.up };
-    S.casa = { ...fresh().casa, ...S.casa };
-    S.log = S.log.map((t) => t.replace(/Norvia/g, 'Pixunte').replace(/Solaria/g, 'Kilovento'));
-    if (s && s.nn == null) S.nn = S.t + 20;
+    // Las listas de texto vacías en el modelo no se pueden comprobar con él: las limpia el motor
+    S = valida ? Habitacion.carga(s) : fresh();
     fuera = S.at ? Math.min(28800, (Date.now() - S.at) / 1000) : 0;
     drawLog();
     draw();
@@ -811,6 +786,7 @@ const Snd = creaSonido();
   const prueba = (f) => () => {
     if (!$('menu').hidden) return 'Entra primero en la partida.';
     if ($('dlg').open) return 'Cierra antes el diálogo.';
+    S = structuredClone(S); // el panel de pruebas cambia una copia, nunca la partida anterior
     f();
     draw();
     save();
@@ -826,7 +802,7 @@ const Snd = creaSonido();
       prueba(() => {
         // Pasa el tiempo como si durmieras, hasta las 8:30 del día que toque
         const fin = (Math.floor(S.t / 1440) + dias) * 1440 + 510;
-        while (S.t < fin) step(S, () => {}, true);
+        while (S.t < fin) S = Habitacion.aplica(S, { tipo: 'paso', dormido: true }, { callado: true }).estado;
       })(),
     acciones: [
       ['+500 €', prueba(() => (S.cash += 500)), 'mas-caja'],
@@ -837,9 +813,8 @@ const Snd = creaSonido();
   });
   // Al seguir una partida, los cursos han rendido algo en tu ausencia
   function volver() {
-    const x = rate(S) * fuera * 0.05;
-    if (fuera > 120 && x >= 1) {
-      S.xp += x;
+    const x = haz('vuelta', { fuera });
+    if (x) {
       ask(
         'Has vuelto',
         `Tus cursos te dieron ${n0(x)} de experiencia. El mercado se detuvo mientras no estabas.`,

@@ -7,7 +7,7 @@ const path = require('node:path');
 const codigo = fs.readFileSync(path.join(__dirname, '../js/motor.js'), 'utf8');
 const m = new Function(
   codigo +
-    ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep}',
+    ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep,Habitacion}',
 )();
 const nada = () => {};
 
@@ -116,4 +116,123 @@ test('en diez días seguidos no aparecen valores rotos', () => {
   assert.ok(Number.isFinite(m.net(S)));
   assert.ok(S.a.every((a) => a.px > 0 && a.h.length <= 240));
   assert.ok(m.report(S).g.every(([, nota]) => nota >= 0 && nota <= 10));
+});
+
+// ---------- Motor puro ----------
+const congela = (o) => {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    Object.values(o).forEach(congela);
+  }
+  return o;
+};
+// mulberry32: el mismo azar para la misma semilla
+const azar = (semilla) => () => {
+  semilla = (semilla + 0x6d2b79f5) | 0;
+  let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const juega = (S, acciones, semilla) => {
+  const r = azar(semilla);
+  for (const a of acciones) S = m.Habitacion.aplica(S, a, { azar: r }).estado;
+  return S;
+};
+const RECORRIDO = [
+  ...Array(600).fill({ tipo: 'paso' }),
+  { tipo: 'estudiar' },
+  { tipo: 'comprar', activo: 1, cuanto: 300 },
+  ...Array(300).fill({ tipo: 'paso' }),
+  { tipo: 'vender', activo: 1 },
+  { tipo: 'dormir' },
+];
+
+test('aplicar una acción no toca la partida de entrada', () => {
+  const S = congela(m.fresh());
+  for (const a of [...RECORRIDO.slice(-5), { tipo: 'tiempo', dt: 1 }, { tipo: 'ducha' }, { tipo: 'cafe' }]) {
+    const r = m.Habitacion.aplica(S, a, { azar: azar(1) });
+    assert.equal(r.error, undefined, a.tipo);
+    assert.notEqual(r.estado, S);
+  }
+});
+
+test('la misma semilla y las mismas acciones dan la misma partida', () => {
+  const inicio = m.fresh();
+  const a = juega(structuredClone(inicio), RECORRIDO, 7);
+  const b = juega(structuredClone(inicio), RECORRIDO, 7);
+  delete a.at;
+  delete b.at;
+  assert.deepEqual(a, b);
+  assert.ok(a.t > 900, 'el tiempo ha pasado');
+});
+
+test('los mensajes del motor quedan apuntados en el registro', () => {
+  let S = m.fresh();
+  S.xp = 1000;
+  const r = m.Habitacion.aplica(S, { tipo: 'anota', texto: 'Hola' });
+  assert.match(r.estado.log[0], /Día 1, .*: Hola$/);
+  S = m.Habitacion.aplica(S, { tipo: 'comprarBot' }).estado;
+  assert.equal(S.bot.own, 1);
+  assert.equal(S.xp, 960);
+});
+
+test('rechaza acciones desconocidas o con datos absurdos sin romper nada', () => {
+  const S = congela(m.fresh());
+  for (const a of [
+    null,
+    {},
+    { tipo: 'toString' },
+    { tipo: '__proto__' },
+    { tipo: 'comprar', activo: 99, cuanto: 10 },
+    { tipo: 'comprar', activo: 0, cuanto: -5 },
+    { tipo: 'comprar', activo: 0, cuanto: Infinity },
+    { tipo: 'limites', activo: 0, campo: '__proto__', valor: 1 },
+    { tipo: 'ajustarBot', campo: 'own', valor: 1 },
+    { tipo: 'ajustarBot', campo: 'a', valor: 7 },
+    { tipo: 'ajustarBot', campo: 's', valor: 0.5 },
+    { tipo: 'ajustarBot', campo: 'lim', valor: 500 },
+    { tipo: 'mejorar', id: -1 },
+    { tipo: 'decidir', dilema: 999, opcion: 0 },
+    { tipo: 'tiempo', dt: 1e9 },
+    { tipo: 'anota', texto: 5 },
+  ]) {
+    const r = m.Habitacion.aplica(S, a);
+    assert.ok(r.error, JSON.stringify(a));
+    assert.equal(r.estado, S);
+  }
+});
+
+test('3.000 acciones al azar nunca rompen el motor ni dejan números raros', () => {
+  const r = azar(99);
+  const elige = (l) => l[Math.floor(r() * l.length)];
+  const raros = [-1, 0, 1, 2, 3, 0.5, 1e9, NaN, 'x', null, undefined, {}];
+  let S = m.fresh();
+  for (let i = 0; i < 3000; i++) {
+    const a = {
+      tipo: elige(m.Habitacion.acciones),
+      activo: elige(raros),
+      cuanto: elige(raros),
+      id: elige(raros),
+      campo: elige(['sl', 'tp', 'a', 's', 'cap', 'lim', 'own']),
+      valor: elige(raros),
+      dilema: elige([...raros, 'socio']),
+      opcion: elige(raros),
+      dt: elige(raros),
+      fuera: elige(raros),
+      cuando: elige(raros),
+      texto: elige(['ok', 3]),
+    };
+    S = m.Habitacion.aplica(S, a, { azar: r }).estado;
+  }
+  for (const k of ['cash', 'xp', 'rep', 't']) assert.ok(Number.isFinite(S[k]), `${k} es ${S[k]}`);
+});
+
+test('una partida guardada se completa y se limpia al cargarla', () => {
+  const vieja = { ...m.fresh(), log: ['Compras Norvia', 3], up: {}, nn: undefined };
+  delete vieja.casa;
+  const S = m.Habitacion.carga(vieja);
+  assert.deepEqual(S.log, ['Compras Pixunte']);
+  assert.deepEqual(S.up, m.fresh().up);
+  assert.deepEqual(S.casa, m.fresh().casa);
+  assert.equal(S.nn, S.t + 20);
 });
