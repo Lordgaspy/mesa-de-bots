@@ -817,6 +817,7 @@ const Snd = creaSonido();
     return 'Hecho.';
   };
   creaPruebas({
+    guarda: save,
     velocidad: (v) => {
       sp = v;
       draw();

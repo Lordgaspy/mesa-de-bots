@@ -1,6 +1,6 @@
 // RECORRIDO EN EL NAVEGADOR: abre el juego de verdad y pasa por las cinco fases en móvil y en escritorio.
 // Falla si aparece un solo error en la consola.
-import { test, before, after } from 'node:test';
+import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -51,6 +51,11 @@ before(async () => {
     ],
   });
 });
+// Una prueba que falla no debe dejar su navegador abierto: una escena 3D sin cerrar frena a las siguientes
+const abiertos = [];
+afterEach(async () => {
+  for (const c of abiertos.splice(0)) await c.close().catch(() => {});
+});
 after(async () => {
   await navegador?.close();
   servidor?.close();
@@ -58,6 +63,7 @@ after(async () => {
 
 async function abre(pantalla, partida) {
   const contexto = await navegador.newContext({ viewport: PANTALLAS[pantalla] });
+  abiertos.push(contexto);
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
@@ -333,6 +339,7 @@ test('De la habitación al garaje, con los ahorros en la maleta', { timeout: 120
 test('Convierte las partidas de la primera versión', { timeout: 60000 }, async () => {
   const antiguo = JSON.parse(readFileSync(new URL('../datos/garaje-antiguo.json', import.meta.url)));
   const contexto = await navegador.newContext({ viewport: PANTALLAS.movil });
+  abiertos.push(contexto);
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.stack));

@@ -1,5 +1,5 @@
 // SEGURIDAD EN EL NAVEGADOR: partidas manipuladas con código dentro, y la política que bloquea scripts ajenos.
-import { test, before, after } from 'node:test';
+import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -32,6 +32,10 @@ before(async () => {
     ],
   });
 });
+const abiertos = [];
+afterEach(async () => {
+  for (const c of abiertos.splice(0)) await c.close().catch(() => {});
+});
 after(async () => {
   await navegador?.close();
   servidor?.close();
@@ -41,6 +45,7 @@ const url = (r) => `http://localhost:${servidor.address().port}/${r}`;
 // Abre una fase, deja que guarde su partida, la manipula con `cambia` y vuelve a abrirla
 async function manipula(fase, cambia) {
   const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } });
+  abiertos.push(contexto);
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
@@ -139,6 +144,7 @@ test('una habitación manipulada no rompe la fase 1', async () => {
 
 test('la política de seguridad bloquea cualquier script que no sea del juego', async () => {
   const contexto = await navegador.newContext();
+  abiertos.push(contexto);
   const pagina = await contexto.newPage();
   const bloqueos = [];
   pagina.on('console', (m) => /Content Security Policy/.test(m.text()) && bloqueos.push(m.text()));
