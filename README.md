@@ -8,6 +8,14 @@ los auditores, los fondos con contrato y, al final, un edificio entero que dirig
 
 ![Las cinco fases del juego](docs/capturas/fases.jpg)
 
+<p align="center">
+  <img src="docs/capturas/oficina.gif" alt="Un día en la oficina: el equipo trabaja mientras corre el reloj" width="300">
+</p>
+
+Pensado también para el móvil: un cliente nuevo en el garaje, las cuentas de la oficina y la torre.
+
+![El juego en el móvil](docs/capturas/movil.jpg)
+
 La idea que lo mueve es que **ganar dinero no basta**. Cada cliente tolera una pérdida distinta, cada
 operación cuesta, y siempre ves cómo te habría ido si solo hubieras comprado y esperado.
 
