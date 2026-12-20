@@ -4,6 +4,7 @@
   "private": true,
   "description": "Juego de gestión: de tu habitación a una torre financiera, con dinero ficticio",
   "author": "Lordgaspy",
+  "license": "MIT",
   "scripts": {
     "jugar": "node herramientas/servidor.mjs",
     "empaqueta": "node herramientas/empaqueta.mjs",

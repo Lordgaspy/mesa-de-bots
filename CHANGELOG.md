@@ -1,0 +1,67 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+
+## [Sin publicar]
+
+### Añadido
+
+- README con la misma estructura que Vortex Arena: insignias, galería de capturas, tabla de funciones,
+  arquitectura, aplicación del curso de IA y versión en inglés.
+- Licencia MIT, este CHANGELOG, la hoja de ruta y la historia del proyecto.
+
+## [1.0.0] - 2026-12-20
+
+Primera versión para descargar. 90 pruebas del motor (`node --test`) y 16 en Chrome con Playwright.
+
+### Añadido
+
+- Guía del primer día en el garaje: cuatro pasos que resaltan el botón que toca y se pueden saltar.
+- Guardar la partida en un archivo y cargarla, desde el menú de cada fase.
+- Descarga sin instalar nada: el juego se abre con doble clic en `index.html`. `npm run empaqueta` y una
+  versión con el zip en GitHub al subir una etiqueta.
+- Flujo para publicar la web en GitHub Pages, que se lanza a mano.
+- Pronóstico de la pizarra como etiqueta de color junto a cada activo.
+
+### Cambiado
+
+- El garaje pide 420 € en vez de 660 € (de unos 44 a unos 30 minutos) y el talento pesa menos frente al
+  azar: arriesgar de más acaba en quiebra.
+- La habitación tiene un motor puro, como el resto: `Habitacion.aplica(estado, acción)`.
+- `juego.js` partido en una pantalla por pestaña (de 1.700 a unas 750 líneas).
+- En el móvil, la torre se ve entera y los botones de sonido y velocidad son más pequeños.
+
+### Corregido
+
+- Una estrategia de bot inventada rompía el motor de la habitación (lo encontró la prueba con datos al azar).
+- El consejo del primer bot decía que faltaba experiencia cuando ya había de sobra.
+- Abriendo el juego como archivo salía «El juego no se ha podido abrir aquí» y no se podía cambiar de fase.
+- La copia del panel de pruebas perdía los últimos segundos de partida.
+
+### Seguridad
+
+- La portada solo acepta mensajes de su propio marco.
+- Los archivos de partida se revisan antes de cargarse y la partida anterior se guarda aparte.
+
+## [0.4.0] - 2026-12-18
+
+- Más vida en la torre (tráfico, ascensor, paseos) y en la habitación (gato, polvo, vapor del café).
+- Seguridad: revisión de cada acción y partida, política CSP en todas las páginas, servidor local
+  endurecido y pruebas con datos al azar.
+
+## [0.3.0] - 2026-12-17
+
+- Dificultad realista, «Ver solo», cierre del día resumido y alarma en las crisis.
+- Historias con memoria, el rival Nimbia, tres estilos de empresa con cuatro finales y el taller de bots.
+
+## [0.2.0] - 2026-12-16
+
+- Las cinco fases jugables sobre una base común: motor puro de la empresa, mercado aislado, panel de
+  pruebas, ESLint, recorrido en el navegador y pruebas en GitHub.
+
+## [0.1.0] - 2026-12-16
+
+- La habitación y el garaje.
+
+[Sin publicar]: https://github.com/Lordgaspy/mesa-de-bots/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Lordgaspy/mesa-de-bots/releases/tag/v1.0.0
