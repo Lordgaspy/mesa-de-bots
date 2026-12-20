@@ -12,7 +12,7 @@ El dinero ya no es tuyo: es de tus clientes.
 
 ## Para completarla
 
-3 clientes contentos (confianza de 70 o más) y 660 € en caja, un mes de gastos.
+3 clientes contentos (confianza de 70 o más) y 420 € en caja.
 
 ## Archivos
 
