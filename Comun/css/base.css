@@ -592,3 +592,20 @@ dialog button small {
 #app.enmenu #pruebas-btn {
   top: 14px;
 }
+
+/* Copia de la partida en un archivo */
+#copia {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+#copia button {
+  font-size: 0.85em;
+}
+#cmsg {
+  width: 100%;
+  min-height: 1.2em;
+  font-size: 0.85em;
+}

@@ -289,7 +289,8 @@ const Escena = {
       cx += (f.x - cx) * k * 0.6;
       cy += (f.y - cy) * k * 0.6;
       cz += (f.z - cz) * k * 0.6;
-      const HW = (zz < 1.15 ? op.ancho : Math.max(op.ancho, (op.alto || op.ancho) * zz)) * zoom;
+      const HW =
+        (zz < 1.15 ? op.anchoMovil || op.ancho : Math.max(op.ancho, (op.alto || op.ancho) * zz)) * zoom;
       cam.left = -HW;
       cam.right = HW;
       cam.top = HW / zz;

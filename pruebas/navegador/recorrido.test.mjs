@@ -264,6 +264,42 @@ test('Una partida guardada se puede seguir después de cerrar', { timeout: 60000
   await contexto.close();
 });
 
+test('La partida se guarda en un archivo y se recupera desde otra fase', { timeout: 90000 }, async () => {
+  const { contexto, pagina, juego, errores, partidaGuardada } = await abre('movil', {
+    version: 2,
+    fase: 3,
+    alcanzada: 3,
+    empresa: 'ejemplo',
+  });
+  await esperaFase(pagina, 3);
+  await entra(juego);
+  await juego.locator('#study').click();
+  await pagina.waitForTimeout(600);
+  await pagina.reload();
+  await esperaFase(pagina, 3);
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), juego.locator('#cexp').click()]);
+  const archivo = await descarga.path();
+  const copia = JSON.parse(readFileSync(archivo, 'utf8'));
+  assert.equal(copia.juego, 'mesa-de-bots');
+  assert.equal(copia.partida.fase, 3);
+  // Se borra todo y se empieza en la habitación, como en un navegador nuevo
+  await pagina.evaluate(() => localStorage.clear());
+  await pagina.reload();
+  await esperaFase(pagina, 1);
+  await juego.locator('#cfile').setInputFiles(archivo);
+  await esperaFase(pagina, 3);
+  const { empresa } = await partidaGuardada();
+  assert.equal(empresa.caja, copia.partida.empresa.caja);
+  assert.equal(empresa.experiencia, copia.partida.empresa.experiencia);
+  // Un archivo que no es una partida se rechaza con un aviso
+  await juego
+    .locator('#cfile')
+    .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await juego.locator('#cmsg', { hasText: 'no es una partida' }).waitFor();
+  assert.deepEqual(errores, []);
+  await contexto.close();
+});
+
 test('«Ver solo» hace avanzar los días sin tocar nada', { timeout: 120000 }, async () => {
   const { contexto, pagina, juego, errores, partidaGuardada } = await abre('movil', {
     version: 2,

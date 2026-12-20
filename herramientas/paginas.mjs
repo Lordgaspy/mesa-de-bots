@@ -16,6 +16,7 @@ const COMUNES = [
   'js/sonido',
   'js/escena',
   'js/pruebas',
+  'js/copia',
   'js/empresa/mercado',
   'js/empresa/datos',
   'js/empresa/historias',
