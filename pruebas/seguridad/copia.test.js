@@ -12,13 +12,15 @@ function navegador() {
     setItem: (k, v) => datos.set(k, String(v)),
     removeItem: (k) => datos.delete(k),
   };
+  // La fase vive dentro de la portada y le avisa con mensajes
   const viajes = [];
-  const parent = { cambiarFase: (f) => viajes.push(f) };
+  const parent = { postMessage: (d) => d.fase && viajes.push(d.fase) };
   const { Guardado } = cargar(['Comun/js/guardado.js'], ['Guardado'], {
     localStorage,
     parent,
     window: {},
-    location: { href: '' },
+    location: { href: '', pathname: '/Fase2/garaje/index.html' },
+    addEventListener: () => {},
   });
   return { Guardado, leer: (k) => JSON.parse(localStorage.getItem(k)), viajes };
 }

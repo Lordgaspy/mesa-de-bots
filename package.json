@@ -6,6 +6,7 @@
   "author": "Lordgaspy",
   "scripts": {
     "jugar": "node herramientas/servidor.mjs",
+    "empaqueta": "node herramientas/empaqueta.mjs",
     "formato": "prettier --write .",
     "formato:comprueba": "prettier --check .",
     "lint": "eslint .",

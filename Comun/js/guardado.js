@@ -77,14 +77,18 @@ const Guardado = (() => {
     cerrado = true;
     recarga(fase);
   }
+  // Dentro de la portada se le avisa con un mensaje: funciona también abriendo el juego como archivo
+  // (file://), donde el navegador no deja tocar la página de fuera. Sin portada, se navega aquí mismo.
+  const enPortada = () =>
+    typeof parent !== 'undefined' &&
+    parent !== window &&
+    /\/Fase\d\/[a-z]+\/(index\.html)?$/.test(location.pathname || '');
+  const avisa = (datos) => parent.postMessage({ juego: 'mesa-de-bots', ...datos }, '*');
   function recarga(fase) {
-    try {
-      if (parent !== window && parent.cambiarFase) return parent.cambiarFase(fase);
-    } catch {
-      // La página de fuera es de otro sitio: se navega aquí mismo
-    }
+    if (enPortada()) return avisa({ fase });
     location.href = '../../' + RUTAS[fase];
   }
+  if (enPortada()) addEventListener('load', () => avisa({ lista: true }));
 
   // Copia de seguridad de la partida real mientras se usan las herramientas de prueba
   const hayRespaldo = () => !!leeClave(CLAVE_RESPALDO);

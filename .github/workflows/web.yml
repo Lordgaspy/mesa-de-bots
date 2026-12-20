@@ -1,0 +1,28 @@
+# Publica el juego en GitHub Pages para jugar desde el navegador. Solo se lanza a mano (Actions →
+# Web → Run workflow): la web es pública aunque el repositorio no lo sea.
+name: Web
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node herramientas/empaqueta.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - id: despliegue
+        uses: actions/deploy-pages@v4
