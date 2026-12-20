@@ -27,6 +27,13 @@ const COMUNES = [
   'js/empresa/guia',
   'js/empresa/sala',
   'js/empresa/pantalla-taller',
+  'js/empresa/pantalla-cuentas',
+  'js/empresa/pantalla-mercado',
+  'js/empresa/pantalla-equipo',
+  'js/empresa/pantalla-sede',
+  'js/empresa/pantalla-control',
+  'js/empresa/pantalla-rotulos',
+  'js/empresa/pantalla-cierre',
   'js/empresa/juego',
 ];
 

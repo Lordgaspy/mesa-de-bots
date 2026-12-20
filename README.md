@@ -42,7 +42,9 @@ jwebserver -p 8000   # incluido con Java 21
 npm run jugar        # con Node
 ```
 
-Abre <http://localhost:8000>. La partida se guarda sola en el navegador.
+Abre <http://localhost:8000>. La partida se guarda sola en el navegador; desde el menú puedes guardarla
+también en un archivo y cargarla en otro navegador. El primer día en el garaje, una guía corta te dice
+qué hacer.
 
 ¿Solo quieres mirar? Pulsa **Ver solo**: la empresa trabaja por su cuenta a cámara rápida y se para
 cuando hay un dilema que resolver. No compra ni contrata por ti.
@@ -75,8 +77,12 @@ Comun/
     taller.js           Bots inventados por el jugador y su prueba
     motor.js            Reglas: Motor.aplica(estado, acción)
     automatico.js       El encargado de «Ver solo»
+    guia.js             La guía del primer día en el garaje
     sala.js             Lo común de las escenas: luces, gestos y paseos
-    juego.js            La pantalla: pinta el estado y manda acciones
+    juego.js            La pantalla: estado, bucle, menú y lo que se pinta siempre
+    pantalla-*.js       Una por pestaña: cuentas, mercado, equipo, sede y torre,
+                        control y diario, rótulos de la escena, cierre del día
+  js/copia.js           Guardar la partida en un archivo y cargarla
   js/portada.js         Cambia de fase sin tener dos escenas en memoria
 Fase1/ … Fase5/         El decorado y los textos de cada fase
 pruebas/                Pruebas del motor y recorrido en el navegador

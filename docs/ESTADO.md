@@ -15,6 +15,7 @@ Está en `localStorage`, en la clave `mesa-de-bots`. La gestiona `Comun/js/guard
   "habitacion": {}, // estado de la fase 1, o null
   "empresa": {}, // estado de las fases 2 a 5, o null
   "inicioFase": {}, // copia de `empresa` al entrar en la fase, para "empezar esta fase de nuevo"
+  "guiaGaraje": true, // ya se vio o se saltó la guía del primer día en el garaje
 }
 ```
 
@@ -235,3 +236,21 @@ La fase 1 conserva su motor original, que **modifica su propio objeto** en lugar
 Su estado también es JSON, pero con nombres cortos (`t` minuto, `cash` efectivo, `xp`, `rep` reputación,
 `a` activos, `bot`, `casa` muebles, `won` terminada, `notaFinal`). La forma completa está en `fresh()`,
 en `Fase1/habitacion/js/motor.js`. Al pasar al garaje solo se leen el patrimonio, los muebles, la nota y el socio.
+
+## Copia en un archivo
+
+El botón «Guardar en un archivo» del menú descarga este JSON:
+
+```jsonc
+{ "juego": "mesa-de-bots", "exportada": "2026-12-20T11:00:00.000Z", "partida": {} } // `partida` es lo de arriba
+```
+
+Al cargarlo, `Guardado.importa` rechaza lo que no tenga esa forma, guarda la partida anterior en
+`mesa-de-bots-antes-de-cargar` y abre la fase del archivo, que revisa su parte con `Motor.valida` o
+`Guardado.encaja` como cualquier partida guardada.
+
+## La habitación
+
+La fase 1 tiene su propio motor, también puro: `Habitacion.aplica(estado, accion, { azar })` devuelve
+`{ estado, mensajes, valor }` o `{ error }`. Las acciones están en `Habitacion.acciones`; cada una se
+revisa antes de tocar nada. `Habitacion.carga(guardada)` completa y limpia una partida antigua.
