@@ -1,6 +1,7 @@
 // PANEL DE PRUEBAS: saltar de fase, acelerar el reloj y provocar situaciones límite.
 // Cada fase lo crea con sus propias acciones. Antes de saltar guarda tu partida real.
-function creaPruebas({ velocidad, simula, acciones }) {
+// guarda: la función que guarda la partida en curso. Se llama antes de hacer la copia, para no perder lo último
+function creaPruebas({ guarda, velocidad, simula, acciones }) {
   const escena = document.getElementById('scene');
   const abre = Object.assign(document.createElement('button'), { id: 'pruebas-btn', textContent: 'Pruebas' });
   const panel = Object.assign(document.createElement('div'), { id: 'pruebas', hidden: true });
@@ -28,6 +29,7 @@ function creaPruebas({ velocidad, simula, acciones }) {
     Object.keys(NOMBRES).map((n) => [
       `${n}. ${NOMBRES[n]}`,
       () => {
+        guarda?.();
         Guardado.respalda();
         const fase = Number(n);
         // La habitación empieza de cero; el resto, con una empresa de ejemplo ya en marcha

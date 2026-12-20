@@ -1592,6 +1592,7 @@ ${Object.entries(DEPARTAMENTOS)
   };
   const dinero = { 2: 500, 3: 5000, 4: 50000, 5: 500000 }[fase];
   creaPruebas({
+    guarda,
     velocidad: (v) => {
       vel = v;
       pinta();
