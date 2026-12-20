@@ -350,7 +350,7 @@ const torre = (s) => {
     gato: [-3, 5 * ALTO + 0.4, 0.75],
     cerca: { x: 0, y: 5 * ALTO + 0.8, z: 0, zoom: 0.5 },
     cajas: [],
-    camara: { ancho: 10.4, alto: 9.4, altura: 6.2, giro: 0.5, y: 6.6, yMovil: 7.4, z: 0 },
+    camara: { ancho: 10.4, anchoMovil: 12.4, alto: 9.4, altura: 6.2, giro: 0.5, y: 6.6, yMovil: 9.6, z: 0 },
     dia: 0.95,
     noche: 0.72,
     focos: Object.fromEntries(ORDEN.map((id) => [id, centro(id)])),

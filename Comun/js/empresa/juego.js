@@ -102,6 +102,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   const Sala = creaSala();
 
   const guarda = () => Guardado.guarda({ empresa: E });
+  Guardado.prepara(() => E && guarda());
   function haz(tipo, datos = {}) {
     const r = Motor.aplica(E, { tipo, ...datos });
     if (r.error) {

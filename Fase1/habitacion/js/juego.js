@@ -726,6 +726,7 @@ const Snd = creaSonido();
     haz('sello', { cuando: Date.now() });
     Guardado.guarda({ habitacion: S });
   }
+  Guardado.prepara(() => S && save());
   const choose = (d, dilema) => {
     Room.mood('think', 600);
     ask(

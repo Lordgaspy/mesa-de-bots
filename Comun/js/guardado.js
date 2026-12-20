@@ -130,5 +130,49 @@ const Guardado = (() => {
   }
   const aparta = (datos) => escribeClave(CLAVE_DANADA, datos);
 
-  return { lee, guarda, irA, recarga, encaja, aparta, respalda, recupera, hayRespaldo };
+  // Copia en un archivo: para no perder la partida si se borran los datos del navegador
+  const CLAVE_ANTES = 'mesa-de-bots-antes-de-cargar';
+  const MAXIMO = 2_000_000; // caracteres: una partida real ocupa mucho menos
+  let alExportar = null; // la fase abierta guarda lo último antes de copiar
+  const prepara = (f) => (alExportar = f);
+  function exporta() {
+    alExportar?.();
+    return JSON.stringify({ juego: 'mesa-de-bots', exportada: new Date().toISOString(), partida: lee() });
+  }
+  // Devuelve '' si todo va bien o el motivo del rechazo. La fase que se abre revisa luego su parte a fondo
+  function importa(texto) {
+    if (typeof texto !== 'string' || texto.length > MAXIMO) return 'El archivo es demasiado grande.';
+    let datos;
+    try {
+      datos = JSON.parse(texto);
+    } catch {
+      return 'Ese archivo no es una partida de Mesa de bots.';
+    }
+    const p = datos?.juego === 'mesa-de-bots' ? datos.partida : null;
+    if (!p || typeof p !== 'object' || Array.isArray(p) || p.version !== 2 || !limpio(p))
+      return 'Ese archivo no es una partida de Mesa de bots.';
+    // La partida de ahora no se pierde: queda aparte por si te equivocas de archivo
+    escribeClave(CLAVE_ANTES, lee());
+    if (!escribeClave(CLAVE, p)) return 'Este navegador no deja guardar la partida.';
+    const q = lee(); // corrige fase y tipos básicos
+    escribeClave(CLAVE, q);
+    cerrado = true; // la página que se cierra no puede escribir encima
+    recarga(q.fase);
+    return '';
+  }
+
+  return {
+    lee,
+    guarda,
+    irA,
+    recarga,
+    encaja,
+    aparta,
+    respalda,
+    recupera,
+    hayRespaldo,
+    prepara,
+    exporta,
+    importa,
+  };
 })();
