@@ -32,7 +32,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
 </section>
 <section id="panel" aria-label="Panel de juego">
   <div class="tabs" role="tablist">${PESTANAS.map(([id, t]) => `<button role="tab" id="t-${id}">${t}</button>`).join('')}</div>
-  <div id="body"><p id="tip"></p><div id="crisis" class="card aviso" hidden></div>${PESTANAS.map(([id]) => `<div id="p-${id}"></div>`).join('')}</div>
+  <div id="body"><p id="tip"></p><div id="guia" class="card" hidden><b id="guiaN"></b> <span id="guiaT"></span> <button id="guiaX">Saltar guía</button></div><div id="crisis" class="card aviso" hidden></div>${PESTANAS.map(([id]) => `<div id="p-${id}"></div>`).join('')}</div>
   <div class="go"><button class="gold px" id="study">Trabajar<small id="sx"></small></button><div id="xpb"><span class="s">${TORRE ? 'Investigación' : 'Experiencia'}</span><b class="px" id="xp">0</b><span class="s" id="xr"></span></div><div class="pie"><button id="solo" aria-pressed="false">Ver solo</button><button id="cerrar">Cerrar el día</button></div></div>
 </section>`;
   if (!$('dlg')) {
@@ -94,6 +94,11 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   let danada = false; // la partida guardada no se pudo cargar
   let solo = false; // la empresa funciona sola y tú miras
   let firma = '';
+  // Guía del primer día en el garaje
+  let guiaHecha = !!Guardado.lee().guiaGaraje;
+  let guiaVista = false;
+  let toques = 0;
+  let guiaMarca = '';
   const Sala = creaSala();
 
   const guarda = () => Guardado.guarda({ empresa: E });
@@ -1108,6 +1113,33 @@ ${Object.entries(DEPARTAMENTOS)
       ? 'Toca una planta para repartir su presupuesto.'
       : 'Toca los rótulos sobre las mesas para repartir el trabajo.';
   }
+  function acabaGuia() {
+    guiaHecha = true;
+    Guardado.guarda({ guiaGaraje: true });
+    if (guiaVista) globo('Ya sabes lo básico. Arriba tienes lo que pide el garaje para dar el salto.');
+  }
+  function pintaGuia() {
+    let g = null;
+    if (!guiaHecha && fase === 2) {
+      const socio = E.equipo.find((p) => p.id === 'leo' || p.id === 'sara');
+      g = Guia.muestra(E, toques, socio ? PERSONAS[socio.id].nombre : '');
+      if (!g) acabaGuia();
+    }
+    if (solo) g = null;
+    if (g) guiaVista = true;
+    $('guia').hidden = !g;
+    $('tip').hidden = !!g;
+    if (g) {
+      pon('guiaN', `Paso ${g.numero} de ${g.total}.`);
+      pon('guiaT', g.texto);
+    }
+    const marca = g?.marca || '';
+    if (marca !== guiaMarca) {
+      if (guiaMarca) $(guiaMarca)?.classList.remove('guiado');
+      if (marca) $(marca)?.classList.add('guiado');
+      guiaMarca = marca;
+    }
+  }
   // Con dos objetivos se ven los dos; con más, un resumen que se abre al tocarlo
   function pintaMetas() {
     const todas = C.objetivos(E);
@@ -1166,6 +1198,7 @@ ${Object.entries(DEPARTAMENTOS)
         `Crisis en los mercados. ${E.crisis.quedan === 1 ? 'Queda un día' : `Quedan ${E.crisis.quedan} días`}.`,
       );
     pon('tip', consejo());
+    pintaGuia();
     // Solo se repinta la pestaña que se ve
     ({
       cuentas: pintaCuentas,
@@ -1424,9 +1457,15 @@ ${Object.entries(DEPARTAMENTOS)
     }
     pinta();
   };
+  $('guiaX').onclick = () => {
+    guiaVista = false;
+    acabaGuia();
+    pinta();
+  };
   $('study').onclick = () => {
     const v = C.porTrabajo(E);
     haz('trabajar');
+    toques++;
     Sala.teclea();
     Snd.play('key');
     const p = Sala.puntos.tu || Sala.puntos.atico || [100, 100];
