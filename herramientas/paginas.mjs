@@ -23,6 +23,7 @@ const COMUNES = [
   'js/empresa/motor',
   'js/empresa/ejemplos',
   'js/empresa/automatico',
+  'js/empresa/guia',
   'js/empresa/sala',
   'js/empresa/pantalla-taller',
   'js/empresa/juego',

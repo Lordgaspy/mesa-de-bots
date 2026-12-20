@@ -15,6 +15,7 @@ const COMPARTIDOS = [
   'creaEjemplo',
   'cambiarFase',
   'Automatico',
+  'Guia',
   'Taller',
   'pantallaTaller',
   'HISTORIAS',

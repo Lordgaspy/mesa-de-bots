@@ -329,9 +329,16 @@ test('De la habitación al garaje, con los ahorros en la maleta', { timeout: 120
   await salto.click();
   await esperaFase(pagina, 2);
   await entra(juego);
-  const { empresa, habitacion } = await partidaGuardada();
+  // El primer día, una guía corta dice qué hacer; se puede saltar y no vuelve
+  await juego.locator('#guia').waitFor({ state: 'visible' });
+  assert.match(await juego.locator('#guiaN').textContent(), /Paso 1 de 4/);
+  await juego.locator('#guiaX').click();
+  assert.ok(await juego.locator('#guia').isHidden(), 'la guía se cierra al saltarla');
+  assert.ok(await juego.locator('#tip').isVisible(), 'vuelven los consejos de siempre');
+  const { empresa, habitacion, guiaGaraje } = await partidaGuardada();
   assert.ok(habitacion.won, 'la habitación queda superada');
   assert.ok(empresa.caja > 0 && empresa.fase === 2);
+  assert.equal(guiaGaraje, true, 'la guía saltada queda guardada');
   assert.deepEqual(errores, []);
   await contexto.close();
 });

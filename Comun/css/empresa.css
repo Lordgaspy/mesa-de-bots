@@ -355,3 +355,30 @@ summary {
 .taller {
   white-space: normal;
 }
+
+/* Guía del primer día */
+#guia {
+  border: 2px solid var(--sun);
+  font-weight: 700;
+}
+#guia b {
+  color: var(--sun);
+}
+#guia button {
+  margin-left: 6px;
+  font-size: 0.8em;
+}
+.guiado {
+  animation: guiado 1.2s ease-in-out infinite;
+}
+@keyframes guiado {
+  50% {
+    box-shadow: 0 0 0 4px var(--sun);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guiado {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--sun);
+  }
+}
