@@ -10,6 +10,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   arquitectura, aplicación del curso de IA y versión en inglés.
 - Licencia MIT, este CHANGELOG, la hoja de ruta y la historia del proyecto.
 
+### Corregido
+
+- Volver a la habitación y entrar otra vez en la empresa ya no la borra: se vuelve a la fase en la que
+  estabas.
+- «Partida nueva» borra también la empresa anterior, y avisa antes si la hay.
+- Insistir con Esc ya no cierra un diálogo sin responder ni deja el reloj parado.
+- Con una conexión lenta, el juego aparece al terminar de cargar aunque ya hubiera salido el aviso de error.
+- Las llamadas y quejas de quien ya no está desaparecen de la cola en vez de bloquear el día.
+
 ## [1.0.0] - 2026-12-20
 
 Primera versión para descargar. 90 pruebas del motor (`node --test`) y 16 en Chrome con Playwright.

@@ -324,3 +324,33 @@ test('quien no hace nada acaba quebrando', () => {
   const j = new Jugador(Motor.nueva({ socio: 'sara' }, 9), 'dejado').juega(40);
   assert.equal(j.e.final, 'quiebra');
 });
+
+test('lo pendiente de quien ya no está desaparece de la cola', () => {
+  // Sara se va mientras espera una queja suya, y Hugo mientras espera una llamada
+  const e = empresa(3, 'hugo', 'carmen');
+  e.cola = [
+    { tipo: 'queja', persona: 'sara' },
+    { tipo: 'llamada', cuenta: 'carmen' },
+  ];
+  const sinSara = haz(e, { tipo: 'despedir', id: 'sara' });
+  assert.deepEqual(
+    sinSara.cola.map((q) => q.tipo),
+    ['llamada'],
+  );
+
+  const f = empresa(3, 'hugo', 'carmen');
+  f.reputacion = 0;
+  f.cola = [
+    { tipo: 'dilema', evento: 'rivalCliente', cuenta: 'hugo', persona: '' },
+    { tipo: 'llamada', cuenta: 'hugo' },
+    { tipo: 'llamada', cuenta: 'carmen' },
+  ];
+  // Con reputación 0 casi siempre se va: se prueba con varias semillas hasta que ocurre
+  let r;
+  for (let s = 1; s < 50; s++) {
+    r = haz({ ...f, semilla: s }, { tipo: 'responder', opcion: 1 });
+    if (!C.cuentaDe(r, 'hugo')) break;
+  }
+  assert.ok(!C.cuentaDe(r, 'hugo'));
+  assert.deepEqual(r.cola, [{ tipo: 'llamada', cuenta: 'carmen' }]);
+});

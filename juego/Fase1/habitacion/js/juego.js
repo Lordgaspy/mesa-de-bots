@@ -280,8 +280,10 @@ const Snd = creaSonido();
     const t = $('tag');
     t.style.transform = `translate(${Room.at[0] - t.offsetWidth / 2}px,${Room.at[1] - t.offsetHeight}px)`;
   };
+  let sinResponder = false;
   function ask(q, x, ops) {
     busy = true;
+    sinResponder = true;
     set('dt1', q);
     set('dt2', x);
     $('dop').replaceChildren(
@@ -295,6 +297,7 @@ const Snd = creaSonido();
           e.append(s);
         }
         e.onclick = () => {
+          sinResponder = false;
           $('dlg').close();
           busy = false;
           last = Date.now();
@@ -308,6 +311,10 @@ const Snd = creaSonido();
     $('dlg').showModal();
   }
   $('dlg').oncancel = (e) => e.preventDefault();
+  // Si se insiste con Esc, el navegador cierra el diálogo igualmente: sin respuesta, se vuelve a abrir
+  $('dlg').onclose = () => {
+    if (sinResponder && !$('dlg').open) $('dlg').showModal();
+  };
   const mins = (s) => Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s',
     met = () =>
       `Tiempo: ${mins(S.secs)}. Estudios: ${S.clk}. Operaciones: ${S.ops}. Decisiones: ${S.dec}. Patrimonio: ${eur(net(S))}. Comprar y mantener: ${eur(base(S))}. Reputación: ${Math.round(S.rep)}.`;
@@ -429,7 +436,18 @@ const Snd = creaSonido();
     say('rev', 'Publicas un análisis (+4).');
     draw();
   };
-  const alGaraje = () => Guardado.irA(2, { habitacion: S });
+  // Si ya hay una empresa en marcha se vuelve a su fase: nunca se crea otra encima
+  const DESTINOS = {
+    2: ['Ir al garaje', 'Volver al garaje'],
+    3: ['', 'Volver a la oficina'],
+    4: ['', 'Volver a la planta'],
+    5: ['', 'Volver a la torre'],
+  };
+  const destino = () => {
+    const f = Guardado.lee().empresa?.fase;
+    return DESTINOS[f] ? { fase: f, texto: DESTINOS[f][1] } : { fase: 2, texto: DESTINOS[2][0] };
+  };
+  const alGaraje = () => Guardado.irA(destino().fase, { habitacion: S });
   const finale = () => {
     const R = report(S),
       pal = ['', 'Leo', 'Sara'][S.pal] || '',
@@ -440,7 +458,7 @@ const Snd = creaSonido();
         `. ${mins(S.secs)} de juego.`;
     haz('nota');
     ask(R.t + ': ' + nf(R.m, 1), '', [
-      ['Ir al garaje', 'Empieza el segundo nivel', alGaraje],
+      [destino().texto, destino().texto === DESTINOS[2][0] ? 'Empieza el segundo nivel' : '', alGaraje],
       [
         'Copiar mi boletín',
         '',
@@ -645,6 +663,8 @@ const Snd = creaSonido();
   };
   const nueva = () => {
     S = fresh();
+    // Empezar de cero es empezar de cero: la empresa anterior tampoco sigue
+    Guardado.guarda({ empresa: null, inicioFase: null, garajeAntiguo: null, fase: 1, alcanzada: 1 });
     sel = 0;
     tab = 0;
     sp = 1;
@@ -671,6 +691,7 @@ const Snd = creaSonido();
     $('menu').hidden = false;
     $('mgo').hidden = !hay;
     $('mgar').hidden = !S.won;
+    set('mgar', destino().texto);
     $('mnew').className = hay ? '' : 'gold';
     set('mnew', hay ? 'Empezar partida nueva' : 'Empezar partida');
     set(
@@ -685,8 +706,11 @@ const Snd = creaSonido();
     draw();
   };
   $('mnew').onclick = () => {
-    if (!S.intro) return nueva();
-    ask('¿Empezar de nuevo?', 'Se borrará tu partida actual y no se puede recuperar.', [
+    const { empresa, garajeAntiguo } = Guardado.lee();
+    const hayEmpresa = !!(empresa || garajeAntiguo);
+    if (!S.intro && !hayEmpresa) return nueva();
+    const que = hayEmpresa ? 'Se borrarán tu habitación y tu empresa' : 'Se borrará tu partida actual';
+    ask('¿Empezar de nuevo?', `${que}, y no se puede recuperar.`, [
       ['Borrar y empezar', '', nueva],
       ['Cancelar', '', menu],
     ]);

@@ -1181,6 +1181,19 @@ const Motor = (() => {
     return '';
   }
 
+  // Lo que estaba pendiente con alguien que ya no está (un cliente que se fue, una persona despedida)
+  // deja de tener sentido, y la pantalla no sabría a quién enseñar
+  function limpiaCola(e) {
+    e.cola = e.cola.filter((q) => {
+      if (q.tipo === 'llamada') return !!cuentaDe(e, q.cuenta);
+      if (q.tipo === 'queja') return !!persona(e, q.persona);
+      if (q.tipo !== 'dilema') return true;
+      const v = EVENTOS[q.evento];
+      return !(v.quien && !persona(e, v.quien)) && !(v.titulo.includes('{peor}') && !cuentaDe(e, q.cuenta));
+    });
+    return e;
+  }
+
   // ---------- Acciones ----------
   const ACCIONES = {
     avanzar(ctx, { minutos = 1 }) {
@@ -1477,7 +1490,8 @@ const Motor = (() => {
     if (!REVISA[tipo](estado, accion)) return { estado, eventos: [], error: 'Datos no válidos.' };
     const ctx = contexto(estado);
     const error = ACCIONES[accion.tipo](ctx, accion) || '';
-    return error ? { estado, eventos: [], error } : { estado: ctx.e, eventos: ctx.eventos, error: '' };
+    if (error) return { estado, eventos: [], error };
+    return { estado: limpiaCola(ctx.e), eventos: ctx.eventos, error: '' };
   }
 
   // ---------- Partidas antiguas ----------
@@ -1558,6 +1572,7 @@ const Motor = (() => {
     aplica,
     nueva,
     completa,
+    limpiaCola,
     valida,
     desdeGarajeAntiguo,
     cuentaNueva,

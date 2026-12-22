@@ -11,15 +11,21 @@ marco.onload = () => marco.classList.remove('sale');
 // La fase de dentro avisa cuando está lista y cuando quiere saltar a otra. Solo se hace caso a
 // mensajes del propio marco con la forma esperada.
 let hay = false;
+const avisoError = document.getElementById('aviso');
+function muestraJuego(si) {
+  marco.hidden = !si;
+  avisoError.hidden = si;
+}
 addEventListener('message', (e) => {
   const d = e.data;
   if (e.source !== marco.contentWindow || !d || d.juego !== 'mesa-de-bots') return;
-  if (d.lista) hay = true;
+  // Si llega tarde, con una conexión lenta, el aviso de error se quita y el juego aparece
+  if (d.lista) {
+    hay = true;
+    muestraJuego(true);
+  }
   if (Number.isInteger(d.fase) && RUTAS[d.fase]) cambiarFase(d.fase);
 });
 cambiarFase(Guardado.lee().fase);
 // Si a los 10 segundos no ha avisado ninguna fase, se ofrece el enlace directo
-setTimeout(() => {
-  marco.hidden = !hay;
-  document.getElementById('aviso').hidden = hay;
-}, 10000);
+setTimeout(() => muestraJuego(hay), 10000);

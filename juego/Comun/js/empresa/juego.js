@@ -153,8 +153,10 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     pinta();
   }
   // opciones: [texto, detalle, función]
+  let sinResponder = false;
   function pregunta(tituloDialogo, cuerpo, opciones, quien) {
     ocupado = true;
+    sinResponder = true;
     pon('dt1', tituloDialogo);
     $('dt2').replaceChildren(cuerpo);
     $('dimg').hidden = !quien;
@@ -164,6 +166,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
         const e = crea('button', 'gold', a);
         if (b) e.append(crea('small', '', b));
         e.onclick = () => {
+          sinResponder = false;
           $('dlg').close();
           ocupado = false;
           ultimo = Date.now();
@@ -179,6 +182,10 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     $('dlg').scrollTop = 0;
   }
   $('dlg').oncancel = (ev) => ev.preventDefault();
+  // Si se insiste con Esc, el navegador cierra el diálogo igualmente: sin respuesta, se vuelve a abrir
+  $('dlg').onclose = () => {
+    if (sinResponder && !$('dlg').open) $('dlg').showModal();
+  };
 
   // ---------- Lo que pasa durante el día ----------
   const exigencias = (f) => [
@@ -597,7 +604,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     if (p.empresa === 'ejemplo') return creaEjemplo(fase, semilla());
     if (p.empresa && typeof p.empresa === 'object' && p.empresa.fase === fase) {
       const motivo = Motor.valida(p.empresa);
-      if (!motivo) return Motor.completa(p.empresa);
+      if (!motivo) return Motor.limpiaCola(Motor.completa(p.empresa));
       // No se borra: se aparta por si alguien quiere revisarla
       Guardado.aparta(p.empresa);
       console.warn(motivo);
