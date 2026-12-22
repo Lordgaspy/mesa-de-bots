@@ -5,7 +5,7 @@
 [![Tests](https://github.com/Lordgaspy/mesa-de-bots/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Lordgaspy/mesa-de-bots/actions/workflows/pruebas.yml)
 ![JavaScript](https://img.shields.io/badge/JavaScript-no%20frameworks-f7df1e?logo=javascript&logoColor=black)
 ![Three.js](https://img.shields.io/badge/Three.js-0.147-black?logo=threedotjs)
-![Tests](https://img.shields.io/badge/tests-engine%2090%20·%20browser%2016-brightgreen)
+![Tests](https://img.shields.io/badge/tests-engine%2094%20·%20browser%2023-brightgreen)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **A trading-firm management game** for the browser, a mix of _tycoon_, _idle_ and _clicker_: you start with
@@ -87,8 +87,8 @@ git clone https://github.com/Lordgaspy/mesa-de-bots.git
 cd mesa-de-bots
 npm run jugar            # local server: http://localhost:8000 (or: jwebserver -p 8000, with Java 21)
 npm install              # only for tests and tools
-npm run comprueba        # formatting, ESLint and the 90 engine and security tests
-npm run test:navegador   # 16 tests in Chrome, mobile and desktop
+npm run comprueba        # formatting, ESLint and the 94 engine and security tests
+npm run test:navegador   # 23 tests in Chrome, mobile and desktop
 npm run equilibrio       # how long each stage lasts and how it ends, with simulated players
 npm run empaqueta        # puts only what's needed to play in dist/
 ```
@@ -153,7 +153,7 @@ whether it really works.
 
 ## Quality and security
 
-- **90 engine tests** with `node --test` and **16 tests in a real browser** (Chrome with Playwright) that play
+- **94 engine tests** with `node --test` and **23 tests in a real browser** (Chrome with Playwright) that play
   through all five stages on mobile and desktop, save and load games, and run the downloaded package as a
   file. **They fail on a single console error.**
 - **Fuzz tests**: 3,000 absurd actions per stage against the engine. They found bugs I'd never have looked for.

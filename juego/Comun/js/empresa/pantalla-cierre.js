@@ -19,12 +19,17 @@ function pantallaCierre(J) {
   }
   const PORQUE = (f) => {
     const n = ficha(f.cuenta);
-    if (f.seVa) return 'Se marcha con su dinero.';
+    if (f.seVa)
+      return f.contrato?.ok === false
+        ? `Contrato fallado (${J.pct(f.contrato.r / 100)}): pagas ${J.eur(-f.contrato.dinero)} y se marcha con su dinero.`
+        : 'Se marcha con su dinero.';
     if (f.normaRota) return 'No has respetado lo que te pidió.';
     if (f.contrato?.ok)
       return `Contrato cumplido (${J.pct(f.contrato.r / 100)}): prima de ${J.eur(f.contrato.dinero)}, y amplía.`;
     if (f.contrato?.ok === false)
       return `Contrato fallado (${J.pct(f.contrato.r / 100)}): pagas ${J.eur(-f.contrato.dinero)}.`;
+    if (f.contrato)
+      return `Acaba el contrato sin llegar al objetivo (${J.pct(f.contrato.r / 100)}): −8 de confianza, y empieza otro.`;
     if (f.parada)
       return f.gestor === 'tu'
         ? 'Su dinero ha estado parado todo el día.'

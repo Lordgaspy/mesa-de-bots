@@ -354,3 +354,30 @@ test('lo pendiente de quien ya no está desaparece de la cola', () => {
   assert.ok(!C.cuentaDe(r, 'hugo'));
   assert.deepEqual(r.cola, [{ tipo: 'llamada', cuenta: 'carmen' }]);
 });
+
+test('el cierre cuenta lo que pasa con el contrato, también si el fondo se va', () => {
+  // Un fondo al que hoy se le acaba el contrato, con la ganancia y la confianza que pida la prueba
+  const acaba = (ganancia, confianza) => {
+    const e = empresa(4, 'alba');
+    const c = C.cuentaDe(e, 'alba');
+    const v = C.valor(e, c);
+    Object.assign(c, { confianza, operaciones: 1, base: v });
+    Object.assign(c.contrato, { quedan: 1, inicio: v / (1 + ganancia / 100) });
+    const r = cierra(e);
+    return { fila: informe(r).filas.find((f) => f.cuenta === 'alba'), e: r.estado };
+  };
+  const fallado = acaba(-3, 60);
+  assert.equal(fallado.fila.contrato.ok, false);
+  assert.equal(fallado.fila.confianza, C.cuentaDe(fallado.e, 'alba').confianza);
+  assert.equal(fallado.fila.cambio, Math.round(fallado.fila.confianza - 60));
+  assert.ok(fallado.fila.cambio < 0);
+
+  const aMedias = acaba(0.4, 60);
+  assert.equal(aMedias.fila.contrato.ok, null);
+  assert.equal(aMedias.fila.confianza, C.cuentaDe(aMedias.e, 'alba').confianza);
+
+  const seVa = acaba(-3, 20);
+  assert.ok(seVa.fila.seVa);
+  assert.equal(C.cuentaDe(seVa.e, 'alba'), undefined);
+  assert.equal(seVa.e.perdidos, 1);
+});

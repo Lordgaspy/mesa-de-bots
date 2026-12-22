@@ -18,6 +18,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Insistir con Esc ya no cierra un diálogo sin responder ni deja el reloj parado.
 - Con una conexión lenta, el juego aparece al terminar de cargar aunque ya hubiera salido el aviso de error.
 - Las llamadas y quejas de quien ya no está desaparecen de la cola en vez de bloquear el día.
+- Un doble clic en «Dormir», «Trabajar» o «Ducharte» ya no repite la acción.
+- El cierre del día cuenta el contrato en la confianza, explica cuándo un fondo no llega al objetivo y avisa
+  si se marcha.
+- Tus gastos y sueldos en la habitación ya no cambian lo que le debes a tu primo.
+- La habitación recuerda qué noticias han salido al volver a abrir la partida.
 
 ## [1.0.0] - 2026-12-20
 

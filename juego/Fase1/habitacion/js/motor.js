@@ -199,7 +199,10 @@ const addRep = (S, x, w) => {
 // Un gasto o un sueldo no es una operación: no cuenta en la revisión
 const spend = (S, x) => {
   x = Math.min(x, S.cash);
+  // Tampoco es una ganancia ni una pérdida de tu primo: su referencia cambia en la misma proporción
+  const antes = gross(S);
   S.cash -= x;
+  if (S.due && antes > 0) S.due.g *= gross(S) / antes;
   S.r0 -= x;
   if (S.low != null) S.low -= x;
   S.ext -= x;
@@ -877,7 +880,7 @@ function carga(guardada) {
     .slice(0, 30)
     .map((t) => t.replace(/Norvia/g, 'Pixunte').replace(/Solaria/g, 'Kilovento'));
   S.why = S.why.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'string');
-  S.nl = S.nl.filter((x) => typeof x === 'string');
+  S.nl = S.nl.filter((x) => Number.isInteger(x)); // índices de NEWS
   S.up = { ...fresh().up, ...S.up };
   S.casa = { ...fresh().casa, ...S.casa };
   if (guardada.nn == null) S.nn = S.t + 20;

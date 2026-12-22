@@ -830,6 +830,8 @@ const Motor = (() => {
     c.dias++;
     e.caja += exito + fija;
     e.ingresos += exito + fija;
+    // El contrato también cambia la confianza: se revisa antes de apuntar cómo queda
+    const contrato = c.contrato ? revisaContrato(e, c, f) : null;
     const fila = {
       cuenta: c.id,
       r,
@@ -841,10 +843,9 @@ const Motor = (() => {
       parada,
       gestor: c.gestor,
       amplia: 0,
-      contrato: null,
+      contrato,
       seVa: c.confianza <= 10,
     };
-    if (c.contrato) fila.contrato = revisaContrato(e, c, f);
     if (c.confianza >= 80 && !c.ampliada && c.tipo === 'particular') {
       c.ampliada = true;
       fila.amplia = c.aportado / 2;

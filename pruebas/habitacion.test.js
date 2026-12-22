@@ -236,3 +236,25 @@ test('una partida guardada se completa y se limpia al cargarla', () => {
   assert.deepEqual(S.casa, m.fresh().casa);
   assert.equal(S.nn, S.t + 20);
 });
+
+test('tus gastos y tus sueldos no cambian lo que le debes a tu primo', () => {
+  let S = m.fresh();
+  S.t = 600;
+  const haz = (tipo, datos) => (S = m.Habitacion.aplica(S, { tipo, ...datos }).estado);
+  haz('decidir', { dilema: 0, opcion: 0 });
+  haz('comprar', { activo: 0, cuanto: 300 });
+  S.a[0].px *= 1.1; // va ganando: el primo se lleva su parte
+  const debe = m.gross(S) - m.net(S);
+  assert.ok(debe > 500);
+  const patrimonio = m.net(S);
+  haz('tienda', { id: 4 }); // cama, 45 €
+  haz('decidir', { dilema: 1, opcion: 0 }); // reparar el ordenador, 45 €
+  assert.ok(Math.abs(m.gross(S) - m.net(S) - debe) < 1e-6);
+  assert.ok(Math.abs(m.net(S) - (patrimonio - 90)) < 1e-6, 'los gastos los pagas tú enteros');
+});
+
+test('al cargar se recuerda qué noticias han salido', () => {
+  const S = m.fresh();
+  S.nl = [3, 7, 'x', 1.5, null];
+  assert.deepEqual(m.Habitacion.carga(S).nl, [3, 7]);
+});

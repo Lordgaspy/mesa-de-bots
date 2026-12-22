@@ -516,6 +516,7 @@ const Snd = creaSonido();
     $('dt2').replaceChildren(box);
   };
   $('win').onclick = () => {
+    if (busy) return;
     if (S.won) return finale();
     if (!haz('ganar')) return;
     busy = true;
@@ -536,6 +537,7 @@ const Snd = creaSonido();
       }),
   );
   $('job').onclick = () => {
+    if (busy) return; // un doble clic no repite la acción
     busy = true;
     set('veil', 'Sirviendo cafés…');
     $('veil').classList.add('on');
@@ -582,6 +584,7 @@ const Snd = creaSonido();
     setTimeout(() => e.remove(), 900);
   };
   $('duc').onclick = () => {
+    if (busy) return;
     busy = true;
     set('veil', 'En la ducha…');
     $('veil').classList.add('on');
@@ -610,6 +613,7 @@ const Snd = creaSonido();
   };
   $('snd').setAttribute('aria-pressed', Snd.on());
   $('sleep').onclick = () => {
+    if (busy) return;
     const b = S.bot,
       off = !b.on || b.blk;
     if (!b.own || (!off && (b.a === 0 || b.u))) return bed();

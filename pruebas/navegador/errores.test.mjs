@@ -157,3 +157,28 @@ test(
     assert.deepEqual(errores, []);
   },
 );
+
+test(
+  'un doble clic no duerme dos noches ni arranca el reloj con un diálogo abierto',
+  { timeout: 90000 },
+  async () => {
+    const p = await pagina();
+    await habitacion(p, { t: 1330 });
+    await p.locator('#mgo').click();
+    await p.locator('#sleep').dblclick();
+    await p.locator('#dt1', { hasText: 'Buenos días' }).waitFor();
+    await p.waitForTimeout(1200);
+    await p.locator('#dop button').first().click();
+    assert.match(await p.textContent('#clock'), /^Día 2, 8:3/);
+
+    await retoca(p, HABITACION, (x) => Object.assign(x.habitacion, { t: 600, job: 0 }));
+    await p.locator('#mgo').click();
+    await p.locator('#t2').click();
+    await p.locator('#job').dblclick();
+    await p.locator('#dt1', { hasText: 'Fin del turno' }).waitFor();
+    await p.waitForTimeout(300);
+    const { t } = (await guardada(p)).habitacion;
+    await p.waitForTimeout(6000); // el juego guarda cada cinco segundos si el reloj corre
+    assert.equal((await guardada(p)).habitacion.t, t);
+  },
+);
