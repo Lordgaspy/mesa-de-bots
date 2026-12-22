@@ -157,7 +157,7 @@ function pantallaRotulos(J) {
     const n = PERSONAS[p.id];
     J.pregunta(
       n.nombre,
-      `${p.area ? `${AREAS[p.area].nombre}. ${AREAS[p.area].detalle}` : n.detalle}\n\nÁnimo ${Math.round(p.animo)}. Cobra ${J.eur(p.sueldo)} al día.`,
+      `${p.area ? `${cargo(p.id, p.area)}. ${AREAS[p.area].detalle}` : n.detalle}\n\nÁnimo ${Math.round(p.animo)}. Cobra ${J.eur(p.sueldo)} al día.`,
       [
         ['Cerrar', '', null],
         ['Ver todo el equipo', '', () => J.ve('equipo')],

@@ -19,7 +19,8 @@ Está en `localStorage`, en la clave `mesa-de-bots`. La gestiona `juego/Comun/js
 }
 ```
 
-`mesa-de-bots-respaldo` tiene la misma forma: es tu partida real mientras usas el panel de pruebas.
+`mesa-de-bots-respaldo` tiene la misma forma: es tu partida real mientras usas el panel de pruebas
+(se abre añadiendo `?pruebas` a la dirección).
 
 ## `empresa`
 
@@ -172,6 +173,7 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
   // Contadores y registro
   "ingresos": 0,
   "perdidos": 0,
+  "cajaManana": 420, // con cuánto empezó el día
   "preparado": 12, // último día que se preparó
   "sanciones": 0, // auditorías que han encontrado algo ilegal
   "entrada": 61, // día en que se llegó a esta fase

@@ -633,3 +633,44 @@ dialog button small {
 .pron.lateral {
   background: #6b5a50;
 }
+
+/* Móvil apaisado: la escena y el panel, uno al lado del otro y sin tener que bajar */
+@media (max-height: 520px) and (min-width: 560px) {
+  #app {
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 46%);
+  }
+  .hud {
+    padding: 6px 10px 16px;
+  }
+  #net {
+    font-size: 24px;
+  }
+  #clock {
+    font-size: 18px;
+  }
+  #panel .tabs {
+    padding-top: 2px;
+  }
+  #panel .go {
+    padding-block: 6px;
+  }
+  #menu {
+    overflow-y: auto;
+    align-content: safe end;
+    padding-block: 12px;
+    gap: 6px;
+  }
+  #copia {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 0;
+  }
+  #menu h1 {
+    font-size: 40px;
+  }
+  #menu button {
+    min-height: 44px;
+  }
+}

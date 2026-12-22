@@ -220,3 +220,100 @@ test('una opción que no puedes pagar sale desactivada', { timeout: 60000 }, asy
   await opciones.nth(1).click();
   assert.ok(await p.locator('#dlg').isHidden());
 });
+
+// Una torre ya ganada, a media mañana
+const torreGanada = (x) => {
+  const e = x.empresa;
+  Object.assign(e, { final: 'visto', caja: 9e6, reputacion: 95, crisisSuperadas: 1, visita: null, cola: [] });
+  e.auditoria.dia = e.dia + 3;
+  e.proximoEvento = 1e9;
+  for (const d of Object.values(e.departamentos)) d.nivel = 4;
+  for (const c of e.cuentas) Object.assign(c, { efectivo: 9e6, base: 9e6, aportado: 9e6 });
+};
+test('el final de la torre se puede volver a ver y deja empezar de nuevo', { timeout: 90000 }, async () => {
+  const TORRE = 'Fase5/torre/index.html';
+  const p = await pagina();
+  await habitacion(p, TERMINADA, { empresa: 'ejemplo', fase: 5, alcanzada: 5 });
+  await p.goto(url(TORRE));
+  await retoca(p, TORRE, torreGanada);
+  await p.locator('#mgo').click();
+  await p.waitForTimeout(400);
+  const consejo = await p.textContent('#tip');
+  assert.ok(!/dar el salto/.test(consejo), consejo);
+  await p.locator('#metas').click();
+  await p.locator('#dop button', { hasText: 'Copiar mi resultado' }).waitFor({ timeout: 10000 });
+  assert.equal(await p.locator('#dop button', { hasText: 'Ver el código' }).count(), 1);
+  await p.locator('#dop button', { hasText: 'Copiar mi resultado' }).click();
+  assert.ok(await p.locator('#dlg').isVisible(), 'copiar no cierra el final');
+  await p.locator('#dop button', { hasText: 'partida nueva' }).click();
+  await p.locator('#dop button', { hasText: 'Borrar y empezar' }).click();
+  await p.waitForURL('**/habitacion/**');
+  await p.waitForTimeout(400);
+  const x = await guardada(p);
+  assert.equal(x.empresa, null);
+  assert.equal(x.fase, 1);
+  assert.equal(x.habitacion?.won ?? 0, 0);
+});
+
+test('contratar enseña el sueldo que luego se paga', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, {}, { empresa: 'ejemplo', fase: 3 });
+  await p.goto(url('Fase3/oficina/index.html'));
+  await retoca(p, 'Fase3/oficina/index.html', (x) => (x.empresa.visita = null));
+  await p.locator('#mgo').click();
+  await p.locator('#s0').click();
+  await p.locator('#t-equipo').click();
+  const tarjeta = await p.locator('.card', { has: p.locator('[data-contrata="irene"]') }).textContent();
+  const sueldo = Number(tarjeta.match(/Cobra (\d+)/)[1]);
+  await p.locator('[data-contrata="irene"]').click();
+  await pulsa(p, 'reset');
+  const { equipo } = (await guardada(p)).empresa;
+  assert.equal(equipo.find((x) => x.id === 'irene').sueldo, sueldo);
+});
+
+test('el panel de pruebas solo aparece si se pide en la dirección', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await p.goto(url('index.html'));
+  const juego = p.frameLocator('#fase');
+  await juego.locator('#mnew').waitFor();
+  assert.equal(await juego.locator('#pruebas-btn').count(), 0);
+  await p.goto(url('index.html?pruebas'));
+  await juego.locator('#pruebas-btn').dispatchEvent('click');
+  await juego.locator('#salto-2').dispatchEvent('click');
+  await juego.locator('#t-equipo').waitFor({ state: 'attached' });
+  assert.equal(await juego.locator('#pruebas-btn').count(), 1, 'sigue al cambiar de fase');
+  // Con una partida de prueba abierta, siempre se puede volver a la tuya
+  await p.goto(url('index.html'));
+  await juego.locator('#pruebas-btn').waitFor();
+});
+
+test('en un móvil apaisado el botón principal se ve sin bajar', { timeout: 60000 }, async () => {
+  for (const tamano of [
+    { width: 844, height: 390 },
+    { width: 667, height: 375 },
+    { width: 932, height: 430 },
+  ]) {
+    for (const ruta of [HABITACION, GARAJE]) {
+      await contexto?.close();
+      const p = await pagina();
+      await p.setViewportSize(tamano);
+      await p.goto(url(ruta));
+      await pulsa(p, 'mnew');
+      await pulsa(p, 'iskip');
+      const caja = await p.locator('#study').boundingBox();
+      const donde = `${ruta} a ${tamano.width}x${tamano.height}`;
+      assert.ok(caja.y >= 0 && caja.y + caja.height <= tamano.height, donde);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), donde);
+      assert.ok((await p.locator('#body').boundingBox()).height > 110, `${donde}: cabe el panel`);
+    }
+  }
+});
+
+test('al despertar, el reloj ya marca la hora nueva', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, { t: 1330 });
+  await p.locator('#mgo').click();
+  await p.locator('#sleep').click();
+  await p.locator('#dt1', { hasText: 'Buenos días' }).waitFor();
+  assert.equal(await p.textContent('#clock'), 'Día 2, 8:30');
+});

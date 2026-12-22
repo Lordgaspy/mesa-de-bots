@@ -77,7 +77,7 @@ async function abre(pantalla, partida) {
       if (!localStorage.getItem('mesa-de-bots')) localStorage.setItem('mesa-de-bots', JSON.stringify(p));
     }, partida);
   }
-  await pagina.goto(`http://localhost:${servidor.address().port}/index.html`);
+  await pagina.goto(`http://localhost:${servidor.address().port}/index.html?pruebas`);
   const juego = pagina.frameLocator('#fase');
   const marco = () => pagina.frames().find((f) => f.url().includes('/Fase'));
   // El estado guardado es la única fuente de verdad: se lee igual que lo leería un servidor

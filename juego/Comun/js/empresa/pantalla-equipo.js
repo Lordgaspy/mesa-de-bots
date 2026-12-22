@@ -11,7 +11,7 @@ function pantallaEquipo(J) {
           ? 'Todavía os estáis conociendo.'
           : 'No se fía de ti.';
   const tarjetaPersona = (p) =>
-    `<div class="card"><div class="cli"><img class="av" alt="" src="${J.cara(p.id)}"><div><div class="row"><h3>${PERSONAS[p.id].nombre}</h3><b id="pe-${p.id}"></b></div><p>${p.area ? AREAS[p.area].nombre : PERSONAS[p.id].detalle}</p><div class="conf"><span>Ánimo</span><span class="bar"><i id="pb-${p.id}"></i></span><span id="pa-${p.id}"></span></div></div></div><p id="pd-${p.id}" style="margin-top:8px"></p><div class="act">${J.fase === 4 && !p.area ? `<button class="gold" data-asciende="${p.id}">Ascender</button>` : ''}${p.rol === 'gestor' ? `<button data-forma="${p.id}"></button>` : ''}<button data-despide="${p.id}">Despedir</button></div></div>`;
+    `<div class="card"><div class="cli"><img class="av" alt="" src="${J.cara(p.id)}"><div><div class="row"><h3>${PERSONAS[p.id].nombre}</h3><b id="pe-${p.id}"></b></div><p>${p.area ? cargo(p.id, p.area) : PERSONAS[p.id].detalle}</p><div class="conf"><span>Ánimo</span><span class="bar"><i id="pb-${p.id}"></i></span><span id="pa-${p.id}"></span></div></div></div><p id="pd-${p.id}" style="margin-top:8px"></p><div class="act">${J.fase === 4 && !p.area ? `<button class="gold" data-asciende="${p.id}">Ascender</button>` : ''}${p.rol === 'gestor' ? `<button data-forma="${p.id}"></button>` : ''}<button data-despide="${p.id}">Despedir</button></div></div>`;
   function montaEquipo() {
     if (J.TORRE) return;
     const fuera = Object.keys(PERSONAS).filter((id) => PERSONAS[id].desde <= J.fase && !J.C.persona(J.E, id));
@@ -32,7 +32,7 @@ ${bots
   .join('')}
 <p class="s">Tendencia compra lo que sube y falla en un mercado lateral. Rebote compra lo que acaba de caer y falla si sigue cayendo.</p>
 <h2 class="px sec">Taller de bots</h2><div class="card"><p>Inventa tu propia regla y pruébala con 30 días de precios antes de dejarle dinero de nadie.</p><div class="act">${J.E.taller.map((t, k) => `<button data-taller="${k}">${t.nombre}</button>`).join('')}${J.E.taller.length < 3 ? `<button class="gold" data-taller="${J.E.taller.length}">Crear un bot</button>` : ''}</div></div>
-<h2 class="px sec">Contratar (${J.E.equipo.length} de ${maximo})</h2>${fuera.map((id) => `<div class="card row"><img class="av" alt="" src="${J.cara(id)}"><div style="flex:1"><h3>${PERSONAS[id].nombre}</h3><p>${PERSONAS[id].detalle}</p></div><button class="gold" data-contrata="${id}" style="flex:none">Contratar</button></div>`).join('')}`;
+<h2 class="px sec">Contratar (${J.E.equipo.length} de ${maximo})</h2>${fuera.map((id) => `<div class="card row"><img class="av" alt="" src="${J.cara(id)}"><div style="flex:1"><h3>${PERSONAS[id].nombre}</h3><p>${PERSONAS[id].detalle} <b>Cobra ${J.eur(J.C.sueldoDe(J.E, id))} al día.</b></p></div><button class="gold" data-contrata="${id}" style="flex:none">Contratar</button></div>`).join('')}`;
     for (const b of J.$('p-equipo').querySelectorAll('[data-contrata]')) {
       b.disabled = J.E.equipo.length >= maximo;
       b.onclick = () => {
@@ -107,7 +107,7 @@ ${bots
         ? 'Cobrará un 60 % más. Decidirá por su cuenta y solo te traerá lo importante.'
         : 'No queda ninguna jefatura libre.',
       [
-        ...libres.map((a) => [AREAS[a].nombre, AREAS[a].detalle, () => J.haz('ascender', { id, area: a })]),
+        ...libres.map((a) => [cargo(id, a), AREAS[a].detalle, () => J.haz('ascender', { id, area: a })]),
         ['Ahora no', '', null],
       ],
       id,

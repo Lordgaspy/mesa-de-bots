@@ -46,6 +46,7 @@ const DATOS = [
   'PERSONAS',
   'ROLES',
   'AREAS',
+  'cargo',
   'MEJORAS_XP',
   'COMPRAS',
   'DEPARTAMENTOS',

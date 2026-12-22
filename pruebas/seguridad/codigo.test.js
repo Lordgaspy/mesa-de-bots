@@ -35,11 +35,21 @@ test('el juego no ejecuta texto como código', () => {
   }
 });
 
+// Lo único de fuera: el enlace al código y la dirección que se copia con el resultado. Los abre el jugador
+const ENLACES = {
+  'juego/Comun/js/empresa/pantalla-cierre.js': [
+    'https://github.com/Lordgaspy/mesa-de-bots',
+    'https://lordgaspy.github.io/mesa-de-bots/',
+  ],
+};
 test('el juego no se conecta a ningún sitio de fuera', () => {
   for (const r of [...JUEGO, ...PAGINAS]) {
     const urls = lee(r).match(/https?:\/\/[^\s'"`)]+/g) || [];
     assert.deepEqual(
-      urls.filter((u) => !u.startsWith('http://www.w3.org/') && !u.startsWith('http://local')),
+      urls.filter(
+        (u) =>
+          !u.startsWith('http://www.w3.org/') && !u.startsWith('http://local') && !ENLACES[r]?.includes(u),
+      ),
       [],
       r,
     );

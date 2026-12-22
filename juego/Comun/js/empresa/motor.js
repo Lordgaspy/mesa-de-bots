@@ -76,6 +76,18 @@ const Motor = (() => {
   const porTrabajo = (e) => (e.fase === 5 ? 0.2 : (1 + ritmo(e) * 0.3) * (e.muebles.silla ? 1.5 : 1));
   const precioMejora = (e, id) => Math.ceil(MEJORAS_XP[id].c * MEJORAS_XP[id].g ** e.mejoras[id]);
   const precioFormar = (p) => Math.ceil(150 * 1.4 ** p.nivel);
+  // Lo que pide alguien por venir ahora. Leo y Sara cobran más si no empezaron contigo
+  function sueldoDe(e, id) {
+    const p = PERSONAS[id];
+    const base = p.desde === 2 && id !== 'nora' ? 26 : p.sueldo;
+    const escala = {
+      2: 1,
+      3: p.desde === 2 ? 1.8 : 1,
+      4: p.desde === 4 ? 1 : p.desde === 3 ? 2.2 : 4,
+      5: 5,
+    }[e.fase];
+    return Math.round(base * escala);
+  }
   const numBots = (e) =>
     e.fase === 5 ? 2 * e.departamentos.servidores.nivel : 1 + !!e.compras.bot2 + !!e.compras.bot3;
 
@@ -261,6 +273,7 @@ const Motor = (() => {
     e.rival.proxima ??= 0; // día desde el que puede volver a tentar a un cliente
     e.rival.ultimo ??= ''; // a quién tentó la última vez
     e.indultos ??= 0;
+    e.cajaManana ??= e.caja; // con cuánto empezó el día
     e.preparado ??= 0; // último día que se preparó
     e.sanciones ??= 0; // auditorías que han encontrado algo ilegal
     e.entrada ??= 1; // día en que se llegó a esta fase
@@ -849,10 +862,7 @@ const Motor = (() => {
         p.animo = entre(p.animo + 35, 0, 100);
         di(
           'op',
-          `${PERSONAS[p.id].nombre} está agotado y se le da la tarde libre.`.replace(
-            'agotado',
-            ['sara', 'nora', 'irene', 'clara', 'rosa'].includes(p.id) ? 'agotada' : 'agotado',
-          ),
+          `${PERSONAS[p.id].nombre} está ${PERSONAS[p.id].mujer ? 'agotada' : 'agotado'} y se le da la tarde libre.`,
         );
       } else e.cola.push({ tipo: 'queja', persona: p.id });
     }
@@ -1007,6 +1017,7 @@ const Motor = (() => {
   }
   function cierraDia({ e, azar, di }) {
     if (e.momento !== 'abierto' || minuto(e) < CIERRE_BOLSA) return 'Todavía no se puede cerrar el día.';
+    const durante = Math.round(e.caja - e.cajaManana); // compras, dilemas y extras de hoy
     compara(e);
     const filas = e.cuentas.map((c) => cierraCuenta(e, c));
     for (const f of filas.filter((x) => x.seVa)) {
@@ -1056,7 +1067,7 @@ const Motor = (() => {
     if (e.historico.length > 60) e.historico.shift();
     e.momento = 'cerrado';
     e.cola = [];
-    di('cierre', '', { filas, gasto, aviso, auditoria });
+    di('cierre', '', { filas, gasto, aviso, auditoria, durante });
     void azar;
     return '';
   }
@@ -1076,6 +1087,7 @@ const Motor = (() => {
     const ayer = e.historico[e.historico.length - 1];
     const anterior = e.historico[e.historico.length - 2];
     e.dia++;
+    e.cajaManana = e.caja;
     e.momento = 'abierto';
     e.noticia = null;
     e.apagon = 0;
@@ -1192,7 +1204,7 @@ const Motor = (() => {
         avisada: false,
         cortada: false,
       });
-    if (e.momento === 'cerrado') e.momento = 'cerrado';
+    e.cajaManana = e.caja;
     di('fase', '', { fase: e.fase });
     return '';
   }
@@ -1391,15 +1403,7 @@ const Motor = (() => {
       const p = PERSONAS[id];
       if (persona(e, id) || p.desde > e.fase) return 'No se puede contratar.';
       if (e.equipo.length >= { 2: 2, 3: 5, 4: 7, 5: 7 }[e.fase]) return 'No caben más personas aquí.';
-      // Leo y Sara cobran más si no empezaron contigo
-      const base = p.desde === 2 ? (id === 'nora' ? p.sueldo : 26) : p.sueldo;
-      const escala = {
-        2: 1,
-        3: p.desde === 2 ? 1.8 : 1,
-        4: p.desde === 4 ? 1 : p.desde === 3 ? 2.2 : 4,
-        5: 5,
-      }[e.fase];
-      e.equipo.push(personaNueva(id, Math.round(base * escala)));
+      e.equipo.push(personaNueva(id, sueldoDe(e, id)));
       e.decisiones++;
       di('bien', `${p.nombre} se une a la empresa.`);
     },
@@ -1423,7 +1427,7 @@ const Motor = (() => {
       if (area !== 'operaciones') e.cuentas.filter((c) => c.gestor === id).forEach((c) => (c.gestor = 'tu'));
       if (area !== 'operaciones') p.rol = area === 'riesgos' ? 'riesgos' : 'clientes';
       e.decisiones++;
-      di('bien', `${PERSONAS[id].nombre} asciende: ${AREAS[area].nombre.toLowerCase()}.`);
+      di('bien', `${PERSONAS[id].nombre} asciende: ${cargo(id, area).toLowerCase()}.`);
     },
     politica({ e }, { clave, valor: v }) {
       if (clave === 'corte') e.politica.corte = entre(v, 40, 100);
@@ -1734,6 +1738,7 @@ const Motor = (() => {
       importe,
       puedePagar,
       sueldos,
+      sueldoDe,
     },
   };
 })();

@@ -2,7 +2,7 @@
 // entera, así que nunca hay dos escenas 3D en memoria.
 const marco = document.getElementById('fase');
 function cambiarFase(numero) {
-  const ruta = RUTAS[numero] || RUTAS[1];
+  const ruta = (RUTAS[numero] || RUTAS[1]) + Guardado.PRUEBAS;
   if (!marco.src) return void (marco.src = ruta);
   marco.classList.add('sale');
   setTimeout(() => marco.contentWindow.location.replace(new URL(ruta, location.href)), 450);

@@ -291,6 +291,8 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   const valorMeta = ([, a, , tipo]) => (tipo === 'eur' ? eurCorto(a) : num(Math.floor(a), 0));
   const topeMeta = ([, , b, tipo]) => (tipo === 'eur' ? eurCorto(b) : num(b, 0));
   function consejo() {
+    if (TORRE && E.final === 'visto')
+      return 'Has llegado a lo más alto. Toca la barra de objetivos para volver a ver tu final.';
     if (C.objetivoCumplido(E) && E.final === 'visto')
       return 'Ya puedes dar el salto. Toca la barra de objetivos cuando quieras.';
     if (E.crisis)

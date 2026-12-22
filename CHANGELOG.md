@@ -10,10 +10,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   arquitectura, aplicación del curso de IA y versión en inglés.
 - La experiencia siempre tiene en qué gastarse: formar a cada gestor hasta el nivel 12 y preparar el día.
 - Ocho dilemas nuevos, cinco de ellos para la torre.
+- El final de la torre se puede volver a ver, copiar y usar para empezar de nuevo.
+- La tarjeta para contratar dice cuánto cobra cada persona.
+- El cierre muestra lo que has gastado o ganado durante el día.
 - Licencia MIT, este CHANGELOG, la hoja de ruta y la historia del proyecto.
 
 ### Cambiado
 
+- El panel de pruebas ya no se ve al jugar: se abre añadiendo `?pruebas` a la dirección.
+- En un móvil apaisado, la escena y el panel van uno al lado del otro.
 - La reputación cuesta más de subir cuanto más alta es, y por encima de 75 se desgasta sola.
 - Las multas por algo ilegal dependen de lo que tengas en caja y crecen si reincides.
 - No se repite ninguno de los ocho últimos dilemas (antes, cuatro).
@@ -43,6 +48,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - La gestora en venta solo aparece si queda algún fondo por llegar, y un fondo que se marcha tarda diez días en
   poder volver.
 - En pausa no se gana experiencia, y los límites de una compra se borran al vender.
+- La torre ya no pide «dar el salto» después de ganar.
+- El reloj marca la hora nueva al despertar, y los cargos concuerdan: «Jefa de operaciones».
 - La habitación recuerda qué noticias han salido al volver a abrir la partida.
 
 ## [1.0.0] - 2026-12-20

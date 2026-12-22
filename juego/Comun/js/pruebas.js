@@ -1,7 +1,9 @@
-// PANEL DE PRUEBAS: saltar de fase, acelerar el reloj y provocar situaciones límite.
+// PANEL DE PRUEBAS (añade ?pruebas a la dirección): saltar de fase, acelerar el reloj y provocar situaciones límite.
 // Cada fase lo crea con sus propias acciones. Antes de saltar guarda tu partida real.
 // guarda: la función que guarda la partida en curso. Se llama antes de hacer la copia, para no perder lo último
 function creaPruebas({ guarda, velocidad, simula, acciones }) {
+  // Quien viene a jugar no lo ve. Con una partida de prueba abierta sí: hace falta para volver a la tuya
+  if (!Guardado.PRUEBAS && !Guardado.hayRespaldo()) return;
   const escena = document.getElementById('scene');
   const abre = Object.assign(document.createElement('button'), { id: 'pruebas-btn', textContent: 'Pruebas' });
   const panel = Object.assign(document.createElement('div'), { id: 'pruebas', hidden: true });

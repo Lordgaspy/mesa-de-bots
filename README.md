@@ -5,7 +5,7 @@
 [![Pruebas](https://github.com/Lordgaspy/mesa-de-bots/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Lordgaspy/mesa-de-bots/actions/workflows/pruebas.yml)
 ![JavaScript](https://img.shields.io/badge/JavaScript-sin%20frameworks-f7df1e?logo=javascript&logoColor=black)
 ![Three.js](https://img.shields.io/badge/Three.js-0.147-black?logo=threedotjs)
-![Tests](https://img.shields.io/badge/tests-motor%2094%20·%20navegador%2023-brightgreen)
+![Tests](https://img.shields.io/badge/tests-motor%20113%20·%20navegador%2030-brightgreen)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
 **Juego de gestión de una empresa de trading** para el navegador, mezcla de _tycoon_, _idle_ y _clicker_:
@@ -100,8 +100,8 @@ git clone https://github.com/Lordgaspy/mesa-de-bots.git
 cd mesa-de-bots
 npm run jugar            # servidor local: http://localhost:8000 (o: jwebserver -p 8000, con Java 21)
 npm install              # solo para las pruebas y las herramientas
-npm run comprueba        # formato, ESLint y las 94 pruebas del motor y de seguridad
-npm run test:navegador   # 23 pruebas en Chrome, en móvil y en escritorio
+npm run comprueba        # formato, ESLint y las 113 pruebas del motor y de seguridad
+npm run test:navegador   # 30 pruebas en Chrome, en móvil y en escritorio
 npm run equilibrio       # cuánto dura y cómo acaba cada fase con jugadores simulados
 npm run empaqueta        # deja en dist/ solo lo necesario para jugar
 ```
@@ -138,7 +138,7 @@ juego/                  Todo lo que se juega: es lo que se publica y se descarga
 │   ├── js/guardado.js  La partida: un único JSON, revisado al cargar
 │   ├── js/copia.js     Guardar la partida en un archivo y cargarla
 │   ├── js/portada.js   Cambia de fase sin tener dos escenas en memoria
-│   ├── js/pruebas.js   Panel de pruebas
+│   ├── js/pruebas.js   Panel de pruebas (se abre con ?pruebas)
 │   └── js/empresa/     Fases 2 a 5
 │       ├── motor.js        Reglas: Motor.aplica(estado, acción) → estado nuevo
 │       ├── mercado.js      Precios simulados, detrás de una interfaz
@@ -208,9 +208,9 @@ el taller, solo alrededor del **6 %** de las reglas inventadas ganan en los dos 
 
 ## Calidad
 
-- **94 pruebas del motor** con `node --test`: reglas de cada fase, historias, taller, guía, jugadores
+- **113 pruebas del motor** con `node --test`: reglas de cada fase, historias, taller, guía, jugadores
   simulados y seguridad.
-- **23 pruebas en un navegador de verdad** (Chrome con Playwright): recorren las cinco fases en móvil y en
+- **30 pruebas en un navegador de verdad** (Chrome con Playwright): recorren las cinco fases en móvil y en
   escritorio, guardan y cargan partidas, y juegan el paquete descargado abriéndolo como archivo. **Fallan si
   aparece un solo error en la consola.**
 - **Pruebas con datos al azar**: 3.000 acciones absurdas por fase contra el motor. Encontraron fallos que yo

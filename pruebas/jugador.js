@@ -18,6 +18,7 @@ const juego = cargar(EMPRESA, [
   'NOTICIAS',
   'FuenteSimulada',
   'ficha',
+  'cargo',
   'Taller',
   'ARCOS',
   'ESTILOS',

@@ -71,6 +71,26 @@ const Guardado = (() => {
   let cerrado = false;
   const guarda = (cambios) => !cerrado && escribeClave(CLAVE, { ...lee(), ...cambios });
 
+  // Borra la habitación y la empresa. Con `queda`, la página sigue abierta con esa habitación nueva
+  const CERO = {
+    habitacion: null,
+    empresa: null,
+    inicioFase: null,
+    garajeAntiguo: null,
+    fase: 1,
+    alcanzada: 1,
+  };
+  function deCero(queda) {
+    guarda(CERO);
+    if (queda) return;
+    cerrado = true;
+    recarga(1);
+  }
+
+  // El panel de pruebas solo sale si la dirección lleva ?pruebas, y se conserva al cambiar de fase
+  const PRUEBAS =
+    typeof location !== 'undefined' && /[?&]pruebas\b/.test(location.search || '') ? '?pruebas' : '';
+
   // Cambia de fase. La portada muestra cada fase en un marco; si no hay portada, se navega
   function irA(fase, cambios = {}) {
     guarda({ ...cambios, fase, alcanzada: Math.max(lee().alcanzada, fase) });
@@ -86,7 +106,7 @@ const Guardado = (() => {
   const avisa = (datos) => parent.postMessage({ juego: 'mesa-de-bots', ...datos }, '*');
   function recarga(fase) {
     if (enPortada()) return avisa({ fase });
-    location.href = '../../' + RUTAS[fase];
+    location.href = '../../' + RUTAS[fase] + PRUEBAS;
   }
   if (enPortada()) addEventListener('load', () => avisa({ lista: true }));
 
@@ -178,5 +198,7 @@ const Guardado = (() => {
     prepara,
     exporta,
     importa,
+    deCero,
+    PRUEBAS,
   };
 })();

@@ -279,6 +279,7 @@ const PERSONAS = {
   },
   sara: {
     nombre: 'Sara',
+    mujer: true,
     detalle: 'Analista. Reacciona a las noticias antes que nadie.',
     rol: 'gestor',
     acierto: 0.78,
@@ -287,6 +288,7 @@ const PERSONAS = {
   },
   nora: {
     nombre: 'Nora',
+    mujer: true,
     detalle: 'Recién titulada. Empieza floja y mejora cada día.',
     rol: 'gestor',
     acierto: 0.6,
@@ -302,6 +304,7 @@ const PERSONAS = {
   },
   irene: {
     nombre: 'Irene',
+    mujer: true,
     detalle: 'Analista de noticias. Distingue los rumores falsos.',
     rol: 'noticias',
     sueldo: 38,
@@ -316,6 +319,7 @@ const PERSONAS = {
   },
   clara: {
     nombre: 'Clara',
+    mujer: true,
     detalle: 'Gestora con quince años de experiencia.',
     rol: 'gestor',
     acierto: 0.78,
@@ -332,6 +336,7 @@ const PERSONAS = {
   },
   rosa: {
     nombre: 'Rosa',
+    mujer: true,
     detalle: 'Treinta años en un banco. Conoce a todo el mundo.',
     rol: 'gestor',
     acierto: 0.82,
@@ -345,11 +350,23 @@ const ROLES = { gestor: 'Lleva cuentas', riesgos: 'Riesgos', noticias: 'Noticias
 const AREAS = {
   operaciones: {
     nombre: 'Jefe de operaciones',
+    nombreMujer: 'Jefa de operaciones',
     detalle: 'Lleva hasta 5 cuentas sin cansarse y resuelve los problemas menores.',
   },
-  clientes: { nombre: 'Jefe de clientes', detalle: 'Atiende las llamadas y cuida la confianza cada día.' },
-  riesgos: { nombre: 'Jefe de riesgos', detalle: 'Corta pérdidas y perdona un fallo en cada auditoría.' },
+  clientes: {
+    nombre: 'Jefe de clientes',
+    nombreMujer: 'Jefa de clientes',
+    detalle: 'Atiende las llamadas y cuida la confianza cada día.',
+  },
+  riesgos: {
+    nombre: 'Jefe de riesgos',
+    nombreMujer: 'Jefa de riesgos',
+    detalle: 'Corta pérdidas y perdona un fallo en cada auditoría.',
+  },
 };
+
+// El cargo tal y como se escribe para esa persona
+const cargo = (id, area) => (PERSONAS[id].mujer ? AREAS[area].nombreMujer : AREAS[area].nombre);
 
 // Mejoras que se pagan con experiencia. c: coste, g: cuánto se encarece, m: máximo
 const MEJORAS_XP = {

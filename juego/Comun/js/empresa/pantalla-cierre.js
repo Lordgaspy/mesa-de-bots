@@ -1,6 +1,8 @@
 // CIERRE DEL DÍA Y FINAL DE FASE: el resumen de cada noche y el salto a la siguiente.
 // Recibe J: el estado y las utilidades de la pantalla de la empresa (ver juego.js).
 function pantallaCierre(J) {
+  const CODIGO = 'https://github.com/Lordgaspy/mesa-de-bots';
+  const WEB = 'https://lordgaspy.github.io/mesa-de-bots/';
   // ---------- Cierre del día ----------
   function muestraAuditoria(a) {
     const caja = J.crea('div');
@@ -55,7 +57,7 @@ function pantallaCierre(J) {
     const antes = { ...J.E.comparacion };
     const r = J.haz('cerrarDia');
     if (!r) return;
-    const { filas, gasto, aviso, auditoria } = r.eventos.find((x) => x.tipo === 'cierre');
+    const { filas, gasto, aviso, auditoria, durante } = r.eventos.find((x) => x.tipo === 'cierre');
     const caja = document.createDocumentFragment();
     const cobrado = filas.reduce((s, f) => s + f.exito + f.fija + (f.contrato?.dinero || 0), 0);
     const neto = cobrado - gasto - (auditoria?.multa || 0);
@@ -66,6 +68,7 @@ function pantallaCierre(J) {
     const cuentasDia = J.crea('div', 'cuentas');
     const dato = (a, b, clase) => cuentasDia.append(J.crea('span', '', a), J.crea('span', clase || '', b));
     dato('Resultado', J.conSigno(neto) || J.eur(0), neto < 0 ? 'neg' : 'pos');
+    if (durante) dato('Antes del cierre', J.conSigno(durante), durante < 0 ? 'neg' : 'pos'); // compras y dilemas
     dato('Caja', J.eurCorto(J.E.caja));
     if (hayClientes) dato('Tus clientes', `${J.pct(tuyo)} (mantener, ${J.pct(mantener)})`);
     caja.append(cuentasDia);
@@ -205,24 +208,60 @@ function pantallaCierre(J) {
           if (J.E.momento === 'cerrado') noche();
         };
         const f = J.TORRE ? epilogo(J.E) : { ...J.final, lineas: [] };
-        J.pregunta(
-          f.titulo,
-          `Día ${J.E.dia}. ${f.texto}\n\n${[...f.lineas, ...(f.lineas.length ? [''] : []), ...resumen().map((x) => `• ${x}`)].join('\n')}`,
-          [
+        const cuerpo = `Día ${J.E.dia}. ${f.texto}\n\n${[...f.lineas, ...(f.lineas.length ? [''] : []), ...resumen().map((x) => `• ${x}`)].join('\n')}`;
+        const ensena = (aviso = '') =>
+          J.pregunta(f.titulo, cuerpo, [
             ...(J.fase < 5 ? [[J.final.boton, 'Empieza la siguiente fase', salta]] : []),
             ['Seguir jugando aquí', J.fase < 5 ? 'Podrás dar el salto más adelante' : '', sigue],
-          ],
-        );
+            ...(J.TORRE ? despedida(f.titulo, aviso, ensena) : []),
+          ]);
+        ensena();
       },
       J.calma ? 100 : 3000,
     );
   }
+  // Qué hacer al acabar el juego. Copiar o mirar el código no cierra el final: se vuelve a enseñar
+  const despedida = (titulo, aviso, ensena) => [
+    [
+      'Copiar mi resultado',
+      aviso,
+      () => {
+        const texto = `Mesa de bots: ${titulo}, en ${J.E.dia} días. ${resumen().join('. ')}. ${WEB}`;
+        const listo = (t) => $abierto() && ensena(t);
+        ensena(aviso);
+        // Sin permiso para usar el portapapeles se avisa, sin romper nada
+        Promise.resolve(navigator.clipboard?.writeText(texto) ?? Promise.reject()).then(
+          () => listo('Copiado'),
+          () => listo('No se pudo copiar'),
+        );
+      },
+    ],
+    [
+      'Ver el código del juego',
+      'Se abre en GitHub',
+      () => {
+        open(CODIGO, '_blank', 'noopener');
+        ensena();
+      },
+    ],
+    [
+      'Empezar una partida nueva',
+      'Desde la habitación',
+      () =>
+        J.pregunta('¿Empezar de nuevo?', 'Se borrarán tu habitación y tu empresa, y no se puede recuperar.', [
+          ['Borrar y empezar', '', () => Guardado.deCero()],
+          ['Cancelar', '', () => ensena()],
+        ]),
+    ],
+  ];
+  const $abierto = () => J.$('dlg').open;
   function salta() {
     if (!J.haz('subirFase')) return;
     Guardado.irA(J.fase + 1, { empresa: J.E, inicioFase: J.E });
   }
   J.$('metas').onclick = () => {
-    if (J.C.objetivoCumplido(J.E) && J.E.final === 'visto' && J.fase < 5) return terminaFase();
+    // La torre ya terminada vuelve a enseñar su final; en las demás, hay que seguir cumpliendo
+    if (J.E.final === 'visto' && (J.TORRE || J.C.objetivoCumplido(J.E))) return terminaFase();
     const AYUDA = {
       2: 'Cómo cambia la confianza al cerrar:\n+10 si gana lo que esperaba\n+2 si gana menos\n−6 si pierde\n−6 si lo llevas tú y no mueves su dinero\n−20 si pierde más de su límite\n−10 más si no respetas lo que te pidió',
       3: 'Cada tres días hay una auditoría. En Control ves ahora mismo qué saldría bien y qué no.',

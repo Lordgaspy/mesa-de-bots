@@ -647,6 +647,7 @@ const Snd = creaSonido();
         $('veil').classList.remove('on');
         busy = false;
         last = Date.now();
+        draw(); // que detrás del diálogo ya sea por la mañana
         ask(
           'Buenos días',
           `${x ? `Has descansado: +${x} de experiencia. ` : ''}Mientras dormías tu patrimonio cambió ${sg(net(S) - n)}. La bolsa abre en 30 minutos de juego.`,
@@ -668,7 +669,7 @@ const Snd = creaSonido();
   const nueva = () => {
     S = fresh();
     // Empezar de cero es empezar de cero: la empresa anterior tampoco sigue
-    Guardado.guarda({ empresa: null, inicioFase: null, garajeAntiguo: null, fase: 1, alcanzada: 1 });
+    Guardado.deCero(true);
     sel = 0;
     tab = 0;
     sp = 1;

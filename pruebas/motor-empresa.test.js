@@ -1,6 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Jugador, Motor, CLIENTES, FONDOS, PERSONAS, EVENTOS, NOTICIAS, MERCADOS } = require('./jugador.js');
+const {
+  cargo,
+  Jugador,
+  Motor,
+  CLIENTES,
+  FONDOS,
+  PERSONAS,
+  EVENTOS,
+  NOTICIAS,
+  MERCADOS,
+} = require('./jugador.js');
 const C = Motor.consulta;
 
 // Lleva el estado de una acción a otra y exige que no haya error, salvo que se espere
@@ -564,4 +574,23 @@ test('en la torre los dilemas tardan en repetirse', () => {
     if (i && antes >= 0) assert.ok(i - antes > 8, `${id} se repite a los ${i - antes}`);
   });
   assert.ok(new Set(orden).size >= 12);
+});
+
+test('el cierre cuenta también lo gastado durante el día', () => {
+  let e = empresa(2, 'hugo');
+  e.minuto = 1100;
+  e = haz(haz(e, { tipo: 'cerrarDia' }), { tipo: 'pasarNoche' });
+  const manana = e.caja;
+  e.caja = manana + 500;
+  e = Motor.completa(e);
+  e.cajaManana = e.caja;
+  e = haz(e, { tipo: 'comprar', id: 'calor' });
+  e.cola = [];
+  const r = informe(cierra(e));
+  assert.equal(r.durante, -45);
+});
+
+test('los cargos concuerdan con cada persona', () => {
+  assert.equal(cargo('sara', 'operaciones'), 'Jefa de operaciones');
+  assert.equal(cargo('omar', 'riesgos'), 'Jefe de riesgos');
 });
