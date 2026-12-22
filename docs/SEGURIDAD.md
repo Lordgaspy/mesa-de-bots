@@ -35,4 +35,4 @@ npm run seguridad
 - Las reglas deben ejecutarse en el servidor. Si el navegador manda el estado, se puede falsear; tiene que mandar solo acciones.
 - Autenticación, límite de peticiones por usuario y registro de lo que hace cada uno.
 - El dinero con `BigDecimal` en Java y `NUMERIC` en PostgreSQL, y consultas con parámetros, nunca concatenando texto.
-- Escaneo de código en GitHub (CodeQL). En repositorios privados necesita GitHub Advanced Security, que es de pago.
+- Escaneo de código en GitHub (CodeQL): gratis en repositorios públicos, falta activarlo.

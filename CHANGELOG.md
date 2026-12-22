@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+## [1.1.0] - 2026-12-22
+
+Revisión después de jugar la partida entera. 113 pruebas del motor y 30 en Chrome.
+
 ### Añadido
 
 - README con la misma estructura que Vortex Arena: insignias, galería de capturas, tabla de funciones,
