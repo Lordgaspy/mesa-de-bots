@@ -530,7 +530,9 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     solo = !solo;
     if (solo) {
       vel = vel || 1;
-      globo('La empresa funciona sola. Se parará cuando haya algo importante que decidir.');
+      globo(
+        'La empresa funciona sola y aprendes a la mitad de ritmo. Se parará si hay algo importante que decidir.',
+      );
     }
     pinta();
   };
@@ -622,7 +624,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     if (p.empresa === 'ejemplo') return creaEjemplo(fase, semilla());
     if (p.empresa && typeof p.empresa === 'object' && p.empresa.fase === fase) {
       const motivo = Motor.valida(p.empresa);
-      if (!motivo) return Motor.limpiaCola(Motor.completa(p.empresa));
+      if (!motivo) return Motor.abre(p.empresa);
       // No se borra: se aparta por si alguien quiere revisarla
       Guardado.aparta(p.empresa);
       console.warn(motivo);
@@ -671,7 +673,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     ]);
   };
   $('mhab').onclick = () => Guardado.irA(1, { empresa: E });
-  $('reset').onclick = menu;
+  $('reset').onclick = () => ocupado || menu(); // a mitad de una animación, el reloj echaría a andar detrás
 
   // ---------- Pruebas ----------
   // Pasa unos días de golpe con el piloto automático
@@ -726,6 +728,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
   });
 
   // ---------- Bucle ----------
+  const RITMO_MIRANDO = 0.5; // experiencia que se gana en «Ver solo»
   const RITMO_SOLO = 9; // un día entero en unos 15 segundos
   function respondeSolo(opcion) {
     const q = E.cola[0];
@@ -739,7 +742,9 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     const dt = Math.min(1.5, (ahora - ultimo) / 1000);
     ultimo = ahora;
     if (ocupado || document.hidden) return;
-    if (vel) E = Motor.aplica(E, { tipo: 'pasaTiempo', segundos: dt }).estado; // en pausa no se aprende
+    // En pausa no se aprende, y mirando se aprende la mitad que mandando
+    if (vel)
+      E = Motor.aplica(E, { tipo: 'pasaTiempo', segundos: dt, ritmo: solo ? RITMO_MIRANDO : 1 }).estado;
     resto += dt * vel * 4 * (solo ? RITMO_SOLO : 1); // a x1, cada segundo son cuatro minutos
     let minutos = Math.floor(resto);
     resto -= minutos;

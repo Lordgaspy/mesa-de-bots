@@ -91,8 +91,8 @@ ${bots
       `¿Despedir a ${PERSONAS[id].nombre}?`,
       `Le pagas tres días: ${J.eur(p.sueldo * 3)}. Sus cuentas pasan a ti y el resto del equipo pierde 6 de ánimo.`,
       [
-        ['Despedir', '', () => J.haz('despedir', { id })],
-        ['Dejarlo como está', '', null],
+        ...(J.E.caja >= p.sueldo * 3 ? [['Despedir', '', () => J.haz('despedir', { id })]] : []),
+        ['Dejarlo como está', J.E.caja >= p.sueldo * 3 ? '' : 'No te llega para la indemnización', null],
       ],
       id,
     );

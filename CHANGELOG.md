@@ -4,6 +4,34 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+## [1.2.0] - 2026-12-22
+
+Segunda revisión: los fallos que quedaban al intentar romper el juego. 122 pruebas del motor y 32 en Chrome.
+
+### Añadido
+
+- Después de cargar un archivo, el menú permite volver a la partida que tenías antes.
+- Si te quedas sin clientes, los que rechazaste o se fueron hace diez días vuelven a llamar, con más recelo.
+
+### Cambiado
+
+- La habitación ya no se gana durmiendo: una revisión solo suma si has operado desde la anterior, o si
+  tienes el bot en marcha.
+- Si no devuelves el dinero a tu primo en cuatro horas, vende por ti y pierdes 15 de reputación.
+- En «Ver solo» se aprende a la mitad de ritmo.
+- No se puede despedir a alguien sin dinero para su indemnización.
+
+### Corregido
+
+- Una partida guardada a la que le faltan campos se completa, y una con datos cambiados se rechaza antes de
+  sustituir a la tuya. Antes dejaba la pantalla vacía.
+- Recargar con un dilema abierto en la habitación ya no lo pierde.
+- El menú no se abre a mitad de una animación: el reloj seguía corriendo detrás y se podía llegar al garaje
+  sin ganar.
+- El registro de la habitación apunta cada cosa a la hora en que pasó, también de noche.
+- El símbolo del euro se distingue en las cifras pixeladas.
+- La guía llama «Clientes» a la pestaña de clientes.
+
 ## [1.1.0] - 2026-12-22
 
 Revisión después de jugar la partida entera. 113 pruebas del motor y 30 en Chrome.

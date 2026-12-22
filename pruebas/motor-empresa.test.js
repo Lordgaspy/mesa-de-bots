@@ -331,7 +331,7 @@ test('una partida completa se puede ganar, de garaje a torre', { timeout: 120000
 });
 
 test('quien no hace nada acaba quebrando', () => {
-  const j = new Jugador(Motor.nueva({ socio: 'sara' }, 9), 'dejado').juega(40);
+  const j = new Jugador(Motor.nueva({ socio: 'sara' }, 9), 'dejado').juega(120);
   assert.equal(j.e.final, 'quiebra');
 });
 
@@ -593,4 +593,91 @@ test('el cierre cuenta también lo gastado durante el día', () => {
 test('los cargos concuerdan con cada persona', () => {
   assert.equal(cargo('sara', 'operaciones'), 'Jefa de operaciones');
   assert.equal(cargo('omar', 'riesgos'), 'Jefe de riesgos');
+});
+
+test('una partida a la que le faltan campos se completa y una con tipos cambiados se rechaza', () => {
+  const buena = JSON.stringify(empresa(5));
+  for (const campo of Object.keys(JSON.parse(buena))) {
+    const e = JSON.parse(buena);
+    delete e[campo];
+    if (Motor.valida(e)) continue; // lo imprescindible se rechaza
+    const f = Motor.abre(e);
+    assert.notEqual(f[campo], undefined, campo);
+    f.cola = [];
+    assert.ok(Number.isFinite(cierra(haz(f, { tipo: 'avanzar', minutos: 60 })).estado.caja), campo);
+  }
+  const sinMejoras = JSON.parse(buena);
+  delete sinMejoras.mejoras;
+  assert.equal(Motor.valida(sinMejoras), '');
+  for (const campo of ['mejoras', 'compras', 'politica', 'auditoria', 'comparacion', 'mercados', 'cola']) {
+    const e = JSON.parse(buena);
+    e[campo] = 'x';
+    assert.notEqual(Motor.valida(e), '', campo);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(Motor.abre(JSON.parse(buena)))), JSON.parse(buena));
+});
+
+test('nunca te quedas sin clientes para siempre', () => {
+  let e = empresa(2);
+  e.cuentas = [];
+  e.vistos = Object.keys(CLIENTES);
+  e.idos = { hugo: e.dia };
+  for (let i = 0; i < 3 && !e.visita; i++) {
+    Object.assign(e, { momento: 'cerrado', minuto: e.dia * 1440 - 340, cola: [], caja: 500, impagos: 0 });
+    e = haz(e, { tipo: 'pasarNoche' });
+  }
+  assert.ok(e.visita, 'alguien vuelve a llamar');
+  assert.notEqual(e.visita.id, 'hugo', 'quien se acaba de ir espera unos días');
+});
+
+test('quitar o estropear cualquier campo de una partida nunca rompe el juego', () => {
+  const rutas = (x, ruta = []) =>
+    x && typeof x === 'object'
+      ? Object.keys(x).flatMap((k) => [[...ruta, k], ...rutas(x[k], [...ruta, k])])
+      : [];
+  const { consulta: C } = Motor;
+  for (const fase of [2, 4, 5]) {
+    const j = new Jugador(empresa(fase), 'listo').juega(3);
+    const texto = JSON.stringify({ ...j.e, final: '' });
+    for (const ruta of rutas(JSON.parse(texto))) {
+      if (/historial|diario/.test(ruta[ruta.length - 2] || '')) continue;
+      for (const valor of [undefined, null, 'x', {}, 7]) {
+        const e = JSON.parse(texto);
+        const padre = ruta.slice(0, -1).reduce((o, k) => o[k], e);
+        if (valor === undefined && Array.isArray(padre)) continue;
+        if (valor === undefined) delete padre[ruta[ruta.length - 1]];
+        else padre[ruta[ruta.length - 1]] = valor;
+        if (Motor.valida(e)) continue;
+        const que = `${ruta.join('.')} = ${JSON.stringify(valor)}`;
+        assert.doesNotThrow(() => {
+          let f = Motor.abre(e);
+          C.gastos(f);
+          C.objetivos(f);
+          C.diasDeCaja(f);
+          C.gestionado(f);
+          for (const c of f.cuentas) C.hoy(f, c);
+          f = Motor.aplica(f, { tipo: 'avanzar', minutos: 5 }).estado;
+          f.cola = [];
+          f = Motor.aplica({ ...f, minuto: f.dia * 1440 - 1440 + 1055 }, { tipo: 'cerrarDia' }).estado;
+          Motor.aplica(f, { tipo: 'pasarNoche' });
+        }, que);
+      }
+    }
+  }
+});
+
+test('no se puede despedir sin dinero para la indemnización', () => {
+  const e = empresa(3);
+  const { id, sueldo } = e.equipo[0];
+  e.caja = sueldo * 3 - 1;
+  assert.match(Motor.aplica(e, { tipo: 'despedir', id }).error, /no te llega/);
+  e.caja = sueldo * 3;
+  assert.equal(haz(e, { tipo: 'despedir', id }).caja, 0);
+});
+
+test('en «Ver solo» se aprende la mitad', () => {
+  const e = empresa(3);
+  const gana = (ritmo) => haz(e, { tipo: 'pasaTiempo', segundos: 10, ritmo }).experiencia - e.experiencia;
+  assert.ok(gana(1) > 0);
+  assert.ok(Math.abs(gana(0.5) * 2 - gana(1)) < 1e-9);
 });

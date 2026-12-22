@@ -20,6 +20,14 @@ addEventListener('load', () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     aviso('Partida guardada en tus descargas.');
   };
+  // Si la última carga fue un error, se puede volver a la partida que había antes
+  if (Guardado.hayAnterior()) {
+    const volver = document.createElement('button');
+    volver.id = 'cant';
+    volver.textContent = 'Volver a la partida de antes de cargar';
+    volver.onclick = () => Guardado.vuelveAnterior();
+    document.getElementById('cmsg').before(volver);
+  }
   const archivo = document.getElementById('cfile');
   document.getElementById('cimp').onclick = () => archivo.click();
   archivo.onchange = async () => {

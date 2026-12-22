@@ -175,6 +175,11 @@ const Guardado = (() => {
     const p = datos?.juego === 'mesa-de-bots' ? datos.partida : null;
     if (!p || typeof p !== 'object' || Array.isArray(p) || p.version !== 2 || !limpio(p))
       return 'Ese archivo no es una partida de Mesa de bots.';
+    // Dentro de una fase de empresa se revisa entera antes de tocar nada; en la habitación, al abrirla
+    if (typeof Motor !== 'undefined' && p.empresa && typeof p.empresa === 'object') {
+      const motivo = Motor.valida(p.empresa);
+      if (motivo) return motivo;
+    }
     // La partida de ahora no se pierde: queda aparte por si te equivocas de archivo
     escribeClave(CLAVE_ANTES, lee());
     if (!escribeClave(CLAVE, p)) return 'Este navegador no deja guardar la partida.';
@@ -183,6 +188,18 @@ const Guardado = (() => {
     cerrado = true; // la página que se cierra no puede escribir encima
     recarga(q.fase);
     return '';
+  }
+
+  // Deshace la última carga. Se intercambian, así que también se puede volver a la otra
+  const hayAnterior = () => leeClave(CLAVE_ANTES)?.version === 2;
+  function vuelveAnterior() {
+    if (!hayAnterior()) return;
+    alExportar?.();
+    const anterior = leeClave(CLAVE_ANTES);
+    escribeClave(CLAVE_ANTES, lee());
+    escribeClave(CLAVE, anterior);
+    cerrado = true;
+    recarga(lee().fase);
   }
 
   return {
@@ -198,6 +215,8 @@ const Guardado = (() => {
     prepara,
     exporta,
     importa,
+    hayAnterior,
+    vuelveAnterior,
     deCero,
     PRUEBAS,
   };

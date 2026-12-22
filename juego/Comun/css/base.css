@@ -3,12 +3,16 @@
   font-weight: 500;
   font-display: swap;
   src: url('../fuentes/pixelify-sans-latin-500-normal.woff2') format('woff2');
+  /* Todo menos el símbolo del euro (U+20AC): en esta letra no se distingue, así que lo pone Nunito */
+  unicode-range: U+0000-20AB, U+20AD-FFFF;
 }
 @font-face {
   font-family: 'Pixelify Sans';
   font-weight: 600;
   font-display: swap;
   src: url('../fuentes/pixelify-sans-latin-600-normal.woff2') format('woff2');
+  /* Todo menos el símbolo del euro (U+20AC): en esta letra no se distingue, así que lo pone Nunito */
+  unicode-range: U+0000-20AB, U+20AD-FFFF;
 }
 @font-face {
   font-family: 'Nunito';

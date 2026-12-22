@@ -254,8 +254,9 @@ El botón «Guardar en un archivo» del menú descarga este JSON:
 ```
 
 Al cargarlo, `Guardado.importa` rechaza lo que no tenga esa forma, guarda la partida anterior en
-`mesa-de-bots-antes-de-cargar` y abre la fase del archivo, que revisa su parte con `Motor.valida` o
-`Guardado.encaja` como cualquier partida guardada.
+`mesa-de-bots-antes-de-cargar` (el menú permite volver a ella) y abre la fase del archivo, que revisa su
+parte con `Motor.valida` o `Guardado.encaja` como cualquier partida guardada. `Motor.abre` añade después los
+campos que falten, tomando como modelo una partida recién creada.
 
 ## La habitación
 

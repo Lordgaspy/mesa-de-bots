@@ -268,7 +268,8 @@ test('un dilema de bolsa espera a que abra, y no salen dos seguidos', () => {
   assert.equal(m.dilemaListo(S), -1);
   S.t = 1440 + 545;
   assert.equal(m.dilemaListo(S), 2);
-  const T = m.Habitacion.aplica(S, { tipo: 'abreDilema' }).estado;
+  let T = m.Habitacion.aplica(S, { tipo: 'abreDilema' }).estado;
+  T = m.Habitacion.aplica(T, { tipo: 'decidir', dilema: 2, opcion: 1 }).estado;
   T.t++;
   assert.equal(m.dilemaListo(T), -1, 'el del examen deja un respiro');
   T.t += 60;
@@ -284,4 +285,54 @@ test('al vender, los límites no pasan a la siguiente compra', () => {
   haz('vender', { activo: 0 });
   assert.equal(S.a[0].sl, 0);
   assert.equal(S.a[0].tp, 0);
+});
+
+test('recargar con un dilema abierto no lo pierde', () => {
+  let S = m.fresh();
+  S.t = 600;
+  S = m.Habitacion.aplica(S, { tipo: 'abreDilema' }).estado;
+  const T = m.Habitacion.carga(JSON.parse(JSON.stringify(S)));
+  assert.equal(m.dilemaListo(T), 0, 'el de tu primo sigue esperando');
+  const U = m.Habitacion.aplica(T, { tipo: 'decidir', dilema: 0, opcion: 1 }).estado;
+  U.t += 1;
+  assert.equal(m.dilemaListo(U), -1);
+  S.pend = 99;
+  assert.equal(m.dilemaListo(m.Habitacion.carga(S)), -1, 'un índice inventado se ignora');
+});
+
+test('la habitación no se gana durmiendo con 100 € en Bitcoin', () => {
+  let ganadas = 0;
+  for (let n = 0; n < 15; n++) {
+    let S = m.fresh();
+    const haz = (tipo, datos) => (S = m.Habitacion.aplica(S, { tipo, ...datos }, { callado: true }).estado);
+    haz('comprar', { activo: 0, cuanto: 100 });
+    while (S.t < 1440 * 7 && S.rep < 100) {
+      haz('paso');
+      if (S.t % 1440 === 1320) haz('dormir');
+    }
+    if (S.rep >= 100) ganadas++;
+  }
+  assert.equal(ganadas, 0);
+});
+
+test('tu primo acaba cobrando aunque no tengas efectivo', () => {
+  let S = m.fresh();
+  S.t = 600;
+  const haz = (tipo, datos) => (S = m.Habitacion.aplica(S, { tipo, ...datos }).estado);
+  haz('decidir', { dilema: 0, opcion: 0 });
+  haz('comprar', { activo: 0, cuanto: 1500 });
+  assert.ok(S.cash < 1);
+  const patrimonio = m.net(S);
+  for (let i = 0; i < 720 + 241; i++) haz('paso');
+  assert.equal(S.due, null);
+  assert.ok(S.cash > 0 && S.a[0].u === 0, 'se ha vendido para pagarle');
+  assert.ok(m.net(S) > patrimonio * 0.6);
+});
+
+test('el diario apunta cada cosa a su hora, también de noche', () => {
+  let S = m.fresh();
+  S.t = 1000; // 16:40
+  S = m.Habitacion.aplica(S, { tipo: 'dormir' }).estado;
+  const cierre = S.log.find((x) => /bolsa/i.test(x) && /cierra/i.test(x));
+  assert.match(cierre, /^Día 1, 17:30/);
 });

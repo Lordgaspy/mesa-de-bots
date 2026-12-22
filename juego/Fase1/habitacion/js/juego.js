@@ -392,7 +392,7 @@ const Snd = creaSonido();
       dd = 1 - S.low / S.r0;
     ask(
       'Tu reputación: ' + Math.round(S.rep) + ' de 100',
-      `Cada 4 horas de juego hay una revisión. La próxima, en ${Math.ceil((REV - (S.t % REV)) / 2)} s.\n\n+12 si bates a comprar y mantener\n+3 si caes menos de un 3 %\n−6 si caes más de un 8 %\n\nAhora mismo: tú ${pc(r)}, mantener ${pc(h)}, caída máxima ${nf(Math.max(0, dd) * 100, 1)} %. ${!S.act ? 'Aún no cuenta, porque no has operado.' : r > h ? 'Vas ganando.' : 'Vas por detrás.'}\n\nTambién suma publicar un análisis (+4), en Mejoras, y algunas decisiones.${S.why.length ? '\n\nÚltimos cambios:\n' + S.why.map(([x, w]) => (x < 0 ? '−' : '+') + Math.abs(x) + '  ' + w).join('\n') : ''}`,
+      `Cada 4 horas de juego hay una revisión. La próxima, en ${Math.ceil((REV - (S.t % REV)) / 2)} s.\n\n+12 si bates a comprar y mantener\n+3 si caes menos de un 3 %\n−6 si caes más de un 8 %\n\nAhora mismo: tú ${pc(r)}, mantener ${pc(h)}, caída máxima ${nf(Math.max(0, dd) * 100, 1)} %. ${!S.act ? 'Aún no cuenta: no has operado desde la última revisión.' : r > h ? 'Vas ganando.' : 'Vas por detrás.'}\n\nTambién suma publicar un análisis (+4), en Mejoras, y algunas decisiones.${S.why.length ? '\n\nÚltimos cambios:\n' + S.why.map(([x, w]) => (x < 0 ? '−' : '+') + Math.abs(x) + '  ' + w).join('\n') : ''}`,
       [['Entendido', '', null]],
     );
   };
@@ -721,7 +721,7 @@ const Snd = creaSonido();
     ]);
   };
   $('mgar').onclick = alGaraje;
-  $('reset').onclick = menu;
+  $('reset').onclick = () => busy || menu(); // a mitad de una animación, el reloj echaría a andar detrás
   const IN = [
     'Tienes 18 años, un ordenador viejo y muchas ganas.',
     'Tus padres te regalan 1.000 €. «No los pierdas», te dicen.',

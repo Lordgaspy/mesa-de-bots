@@ -114,6 +114,7 @@ function fresh() {
     peak: 1000,
     seen: 0,
     dd: 0, // minuto del último dilema
+    pend: -1, // dilema abierto y sin contestar
     due: null,
     rum: null,
     bad: 0,
@@ -389,6 +390,7 @@ function sell(S, i) {
   a.c = 0;
   a.sl = 0; // los límites eran para esta compra
   a.tp = 0;
+  S.act = 1;
   S.ops++;
   return r;
 }
@@ -444,18 +446,20 @@ function review(S, say) {
     S.revs++;
     if (r > h) S.win++;
   }
-  if (!S.act) say('rev', 'Revisión: no has operado, así que nadie habla de ti.');
+  // Dejar una compra quieta no da fama: solo puntúa si has operado desde la última revisión.
+  // Lo que sí cuenta siempre es arriesgar demasiado
+  if (!S.act && dd <= 0.08) say('rev', 'Revisión: no has operado, así que nadie habla de ti.');
   else {
     let x = 0,
       m = [];
-    if (dd < 0.03) {
+    if (S.act && dd < 0.03) {
       x += 3;
       m.push('controlas las pérdidas (+3)');
     } else if (dd > 0.08) {
       x -= 6;
       m.push('has arriesgado demasiado (−6)');
     }
-    if (r > h) {
+    if (S.act && r > h) {
       x += 12;
       m.push('bates a comprar y mantener (+12)');
     }
@@ -469,7 +473,21 @@ function review(S, say) {
   S.r0 = n;
   S.low = n;
   S.h0 = hold(S);
-  S.act = S.bot.on || S.a.some((a) => a.u) ? 1 : 0;
+  S.act = S.bot.on && !S.bot.blk ? 1 : 0; // el bot opera por ti
+}
+// Tu primo se cansa de esperar: se vende lo que haga falta, empezando por lo que ya se puede vender
+const PLAZO = 240;
+function cobraPrimo(S, say) {
+  const debe = cli(S);
+  if (S.bot.on) botOff(S);
+  S.a.forEach((_, i) => S.cash < debe && sell(S, i));
+  const quedan = S.bot.on || S.a.some((a) => a.u);
+  if (S.cash < debe && quedan) return; // lo demás está en una bolsa cerrada: cobrará cuando abra
+  const pago = Math.min(debe, S.cash);
+  S.cash -= pago;
+  S.due = null;
+  addRep(S, -15, 'Tu primo tuvo que reclamar su dinero');
+  say('rev', `Tu primo se cansa de esperar: vendes para devolverle ${eur(pago)}. Reputación −15.`);
 }
 function step(S, say, asleep) {
   const was = A.map((_, i) => openA(S, i));
@@ -557,8 +575,11 @@ function step(S, say, asleep) {
       S.due = null;
     } else if (!S.due.w) {
       S.due.w = 1;
-      say('rev', `Le debes ${eur(pay)} a tu primo y no tienes efectivo. Vende algo.`);
-    }
+      say(
+        'rev',
+        `Le debes ${eur(pay)} a tu primo y no tienes efectivo. Vende algo en ${PLAZO / 60} horas o venderá él por ti.`,
+      );
+    } else if (S.t >= S.due.t + PLAZO) cobraPrimo(S, say);
   }
   if (asleep !== 1 && S.t % REV === 0) review(S, say);
 }
@@ -684,6 +705,7 @@ const D = [
 ];
 // Índice del dilema que toca ahora, o -1. Los de bolsa esperan a que abra, y entre dos hay un respiro
 const dilemaListo = (S) => {
+  if (S.pend >= 0) return S.pend; // se quedó a medias al recargar
   const d = D[S.seen];
   const listo = d && S.t >= d.t && S.t >= S.dd + 45 && (d.bolsa == null || openA(S, d.bolsa));
   return listo ? S.seen : -1;
@@ -808,12 +830,15 @@ const ACCIONES = {
     return x;
   },
   abreDilema: (S) => {
+    if (S.pend >= 0) return; // ya estaba abierto
+    S.pend = S.seen;
     S.seen++;
     S.dd = S.t;
   },
   decidir: (S, a) => {
     const d = a.dilema === 'socio' ? PAL : D[a.dilema];
     d.o[a.opcion][2](S);
+    if (a.dilema !== 'socio') S.pend = -1;
     S.dec++;
   },
   ganar: (S) => {
@@ -877,8 +902,10 @@ function aplica(S, accion, { azar, callado = false } = {}) {
   const antes = rnd;
   if (azar) rnd = azar;
   try {
-    const valor = hacer(estado, accion, (k, t) => mensajes.push([k, t]));
-    if (!callado) for (const [, t] of mensajes) anota(estado, t);
+    const valor = hacer(estado, accion, (k, t) => {
+      mensajes.push([k, t]);
+      if (!callado) anota(estado, t); // aquí, para que lleve la hora en que pasó
+    });
     return { estado, mensajes, valor };
   } finally {
     rnd = antes;
@@ -895,6 +922,7 @@ function carga(guardada) {
   S.nl = S.nl.filter((x) => Number.isInteger(x)); // índices de NEWS
   S.up = { ...fresh().up, ...S.up };
   S.casa = { ...fresh().casa, ...S.casa };
+  if (!D[S.pend]) S.pend = -1;
   if (guardada.nn == null) S.nn = S.t + 20;
   return S;
 }

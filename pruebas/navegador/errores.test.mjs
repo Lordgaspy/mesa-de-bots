@@ -317,3 +317,47 @@ test('al despertar, el reloj ya marca la hora nueva', { timeout: 60000 }, async 
   await p.locator('#dt1', { hasText: 'Buenos días' }).waitFor();
   assert.equal(await p.textContent('#clock'), 'Día 2, 8:30');
 });
+
+test('el menú no se abre a mitad de una animación', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, { t: 1330 });
+  await p.locator('#mgo').click();
+  await p.locator('#t4').click();
+  await p.evaluate(() => {
+    document.getElementById('sleep').click();
+    document.getElementById('reset').click();
+  });
+  assert.ok(await p.locator('#menu').isHidden());
+
+  await retoca(p, HABITACION, (x) => Object.assign(x.habitacion, { rep: 100, pal: 1, t: 700 }));
+  await p.locator('#mgo').click();
+  await p.evaluate(() => {
+    document.getElementById('win').click();
+    document.getElementById('reset').click();
+  });
+  assert.ok(await p.locator('#menu').isHidden(), 'ni durante la victoria');
+});
+
+test('cargar el archivo equivocado se puede deshacer', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, {}, { empresa: 'ejemplo', fase: 2 });
+  await p.goto(url(GARAJE));
+  assert.equal(await p.locator('#cant').count(), 0);
+  const mia = (await guardada(p)).empresa.semilla;
+  const otra = await guardada(p);
+  delete otra.empresa.mejoras; // incompleta: antes dejaba la pantalla vacía
+  otra.empresa.semilla = 12345;
+  const errores = [];
+  p.on('pageerror', (e) => errores.push(e.message));
+  await p.locator('#cfile').setInputFiles({
+    name: 'otra.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ juego: 'mesa-de-bots', partida: otra })),
+  });
+  await p.locator('#cant').waitFor();
+  assert.ok(await p.locator('#mgo, #mnew').first().isVisible());
+  assert.deepEqual(errores, []);
+  await p.locator('#cant').click();
+  await p.waitForTimeout(1200);
+  assert.equal((await guardada(p)).empresa.semilla, mia);
+});

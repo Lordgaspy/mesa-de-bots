@@ -12,7 +12,7 @@ const Guia = (() => {
     {
       hecho: (e) => e.cuentas.some((c) => c.gestor !== 'tu' || c.operaciones > 0),
       texto: (socio) =>
-        `Su dinero no se mueve solo. En Cuentas, pásaselo a ${socio || 'un bot'} o pulsa Operar tú.`,
+        `Su dinero no se mueve solo. En Clientes, pásaselo a ${socio || 'un bot'} o pulsa Operar tú.`,
       marca: 't-cuentas',
     },
     {

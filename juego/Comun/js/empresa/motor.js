@@ -837,7 +837,7 @@ const Motor = (() => {
     cansaEquipo(e, di);
     if (e.visita && e.minuto >= e.visita.minuto) {
       e.cola.push({ tipo: 'visita', cuenta: e.visita.id });
-      e.vistos.push(e.visita.id);
+      if (!e.vistos.includes(e.visita.id)) e.vistos.push(e.visita.id);
       e.visita = null;
     }
     if (m > 590 && m < 1080 && !e.cola.length) cuentaHistoria(e);
@@ -1108,11 +1108,19 @@ const Motor = (() => {
     else buscaVisita(e, azar);
     return '';
   }
+  const VUELVEN = 10; // días que tarda en volver a llamar alguien que se fue
   function buscaVisita(e, azar) {
     if (e.visita || e.cuentas.length >= MAX_CUENTAS[e.fase]) return;
-    const lista = Object.entries(e.fase >= 4 ? FONDOS : CLIENTES).filter(
-      ([id, f]) => f.desde <= e.fase && !e.vistos.includes(id) && !(e.fase === 3 && f.desde === 2),
+    const posibles = Object.entries(e.fase >= 4 ? FONDOS : CLIENTES).filter(
+      ([id, f]) => f.desde <= e.fase && !(e.fase === 3 && f.desde === 2) && !cuentaDe(e, id),
     );
+    let lista = posibles.filter(([id]) => !e.vistos.includes(id));
+    // Si ya han pasado todos, los que rechazaste o se marcharon hace días te dan otra oportunidad.
+    // Solo si los que tienes están contentos (o no te queda ninguno): siempre hay salida, pero no gratis
+    if (!lista.length && contentos(e) === e.cuentas.length)
+      lista = posibles
+        .filter(([id]) => e.dia - (e.idos[id] ?? -VUELVEN) >= VUELVEN)
+        .sort(([a], [b]) => (e.idos[a] ?? 0) - (e.idos[b] ?? 0));
     if (lista.length) e.visita = { id: lista[0][0], minuto: e.minuto + 60 + Math.floor(azar() * 120) };
   }
 
@@ -1229,7 +1237,8 @@ const Motor = (() => {
         (e.compras.neon && e.fase === 2 ? 10 : 0) +
         (e.compras.juntas ? 10 : 0) +
         (q.cuenta === 'carmen' && e.nota >= 7 ? 15 : 0) +
-        (e.fase >= 3 ? (e.reputacion - 50) / 5 : 0);
+        (e.fase >= 3 ? (e.reputacion - 50) / 5 : 0) -
+        (e.idos[q.cuenta] ? 15 : 0); // quien ya se fue una vez vuelve con recelo
       const nueva = cuentaNueva(q.cuenta, { caro: i === 1, confianza: 45 + extra - (i === 1 ? 12 : 0) });
       nueva.riesgo = f.max <= 2.5 ? 0 : 1;
       e.cuentas.push(nueva);
@@ -1301,9 +1310,9 @@ const Motor = (() => {
       for (let i = 0; i < minutos && !e.cola.length && e.momento === 'abierto' && minuto(e) < FIN_DIA; i++)
         pasaMinuto(ctx);
     },
-    pasaTiempo({ e }, { segundos }) {
+    pasaTiempo({ e }, { segundos, ritmo: parte = 1 }) {
       e.segundos += segundos;
-      e.experiencia += ritmo(e) * segundos;
+      e.experiencia += ritmo(e) * segundos * parte;
     },
     trabajar({ e }) {
       e[e.fase === 5 ? 'investigacion' : 'experiencia'] += porTrabajo(e);
@@ -1409,7 +1418,9 @@ const Motor = (() => {
     },
     despedir({ e, di }, { id }) {
       if (!persona(e, id)) return 'No trabaja aquí.';
-      e.caja -= persona(e, id).sueldo * 3;
+      const finiquito = persona(e, id).sueldo * 3;
+      if (e.caja < finiquito) return `La indemnización son ${euros(finiquito)} y no te llega.`;
+      e.caja -= finiquito;
       despide(e, id);
       for (const p of e.equipo) p.animo = entre(p.animo - 6, 0, 100);
       e.decisiones++;
@@ -1498,7 +1509,7 @@ const Motor = (() => {
   const OPCIONES = { visita: 3, llamada: 3, queja: 3 };
   const REVISA = {
     avanzar: (e, a) => opcional(a.minutos, (x) => numero(x, 0, 1440)),
-    pasaTiempo: (e, a) => numero(a.segundos, 0, 3600),
+    pasaTiempo: (e, a) => numero(a.segundos, 0, 3600) && opcional(a.ritmo, (x) => numero(x, 0, 1)),
     trabajar: () => true,
     responder: (e, a) =>
       e.cola.length > 0 &&
@@ -1552,6 +1563,63 @@ const Motor = (() => {
     }
     return '';
   }
+  // Compara con un modelo recién creado: `falla` devuelve la ruta del primer campo con otro tipo, y
+  // `rellena` añade los que faltan. Un campo vacío (null) en el modelo se revisa aparte.
+  // Números y sí/no valen lo mismo: las partidas antiguas guardaban 1 y 0
+  const clase = (x) => (Array.isArray(x) ? 'lista' : typeof x === 'boolean' ? 'number' : typeof x);
+  const esObjeto = (x) => !!x && clase(x) === 'object';
+  function falla(modelo, dato, ruta) {
+    for (const k of Object.keys(modelo)) {
+      if (modelo[k] == null || dato[k] == null) continue;
+      if (clase(modelo[k]) !== clase(dato[k])) return ruta + k;
+      const dentro = esObjeto(modelo[k]) && falla(modelo[k], dato[k], `${ruta}${k}.`);
+      if (dentro) return dentro;
+    }
+    return '';
+  }
+  function rellena(modelo, dato) {
+    for (const k of Object.keys(modelo))
+      if (dato[k] == null) dato[k] = structuredClone(modelo[k]);
+      else if (esObjeto(modelo[k])) rellena(modelo[k], dato[k]);
+  }
+  // El modelo de una partida de la misma fase. Las listas de cuentas y personas se revisan una a una
+  function modeloDe(e) {
+    const m = nueva();
+    m.mercados = FuenteSimulada.crea(() => 0.5, mercadosDeFase(e.fase));
+    for (const id in m.mercados) Object.assign(m.mercados[id], { pronostico: 0, visto: 0 });
+    m.comparacion.precios = {};
+    if (e.fase === 5) {
+      m.departamentos = Object.fromEntries(
+        Object.keys(DEPARTAMENTOS).map((k) => [k, { nivel: 1, presupuesto: 1 }]),
+      );
+      m.crisisDia = e.dia + 5;
+    }
+    for (const k of ['visita', 'cuentas', 'equipo', 'bots', 'cajaManana']) delete m[k];
+    return m;
+  }
+  const CAMPOS_POSICION = ['lado', 'unidades', 'entrada', 'pagado', 'desde'];
+  const modeloCuenta = (c) => cuentaNueva(c.id);
+  // Abre una partida ya validada: añade lo que le falte para que ninguna pantalla se quede a medias
+  function recupera(guardada) {
+    const e = structuredClone(guardada);
+    rellena(modeloDe(e), e);
+    e.visita ??= null;
+    for (const c of e.cuentas) rellena(modeloCuenta(c), c);
+    for (const p of e.equipo) rellena(personaNueva(p.id), p);
+    for (const id in e.mercados) e.comparacion.precios[id] ??= e.mercados[id].precio;
+    return limpiaCola(completa(e));
+  }
+  // Primer campo con un tipo que no toca, o ''
+  function tipoCambiado(e) {
+    const lista = (l, modelo, nombre) =>
+      l.map((x, i) => falla(modelo(x), x, `${nombre} ${i + 1}, `)).find(Boolean);
+    return (
+      falla(modeloDe(e), e, '') ||
+      lista(e.cuentas, modeloCuenta, 'cuenta') ||
+      lista(e.equipo, (p) => personaNueva(p.id), 'persona') ||
+      ''
+    );
+  }
   function valida(e) {
     if (!e || typeof e !== 'object' || Array.isArray(e)) return 'No es una partida.';
     const limpio = datosLimpios(e, 'partida');
@@ -1571,7 +1639,9 @@ const Motor = (() => {
             (tiene(CLIENTES, c?.id) || tiene(FONDOS, c?.id)) &&
             ['efectivo', 'confianza', 'fija', 'exito', 'base'].every((k) => numero(c[k])) &&
             typeof c.gestor === 'string' &&
-            Object.keys(c.posiciones || {}).every((m) => tiene(e.mercados, m)),
+            Object.entries(c.posiciones || {}).every(
+              ([m, p]) => tiene(e.mercados, m) && CAMPOS_POSICION.every((k) => numero(p?.[k])),
+            ),
         ),
         'cuentas',
       ],
@@ -1586,15 +1656,25 @@ const Motor = (() => {
         'pendientes',
       ],
       [(e.memoria || []).every?.((x) => tiene(EVENTOS, x?.evento) && numero(x.dia)), 'memoria'],
+      [
+        !e.visita ||
+          ((tiene(CLIENTES, e.visita.id) || tiene(FONDOS, e.visita.id)) && numero(e.visita.minuto)),
+        'visita',
+      ],
+      [!e.noticia || (tiene(MERCADOS, e.noticia.mercado) && numero(e.noticia.fin)), 'noticia'],
+      [!e.crisis || numero(e.crisis.quedan), 'crisis'],
+      [!e.auditoria?.ultima || numero(e.auditoria.ultima.fallos), 'auditoría'],
+      [(e.historico || []).every?.((x) => numero(x?.tuyo) && numero(x.mantener)), 'histórico'],
       [!e.estilo || tiene(ESTILOS, e.estilo), 'estilo'],
       [(e.diario || []).every?.((x) => typeof x === 'string'), 'diario'],
       [
-        !e.departamentos || Object.keys(e.departamentos).every((k) => tiene(DEPARTAMENTOS, k)),
+        !e.departamentos ||
+          (e.fase === 5 && Object.keys(e.departamentos).every((k) => tiene(DEPARTAMENTOS, k))),
         'departamentos',
       ],
     ];
-    const fallo = motivos.find(([ok]) => !ok);
-    return fallo ? `Partida dañada: ${fallo[1]}.` : '';
+    const fallo = motivos.find(([ok]) => !ok)?.[1] || tipoCambiado(e);
+    return fallo ? `Partida dañada: ${fallo}.` : '';
   }
 
   // opciones.pruebas: false en un servidor real, para que nadie se regale dinero
@@ -1689,6 +1769,7 @@ const Motor = (() => {
     completa,
     limpiaCola,
     valida,
+    abre: recupera,
     desdeGarajeAntiguo,
     cuentaNueva,
     personaNueva,
