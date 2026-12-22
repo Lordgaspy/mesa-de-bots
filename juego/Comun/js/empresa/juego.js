@@ -152,7 +152,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     $('body').scrollTop = 0;
     pinta();
   }
-  // opciones: [texto, detalle, función]
+  // opciones: [texto, detalle, función, se puede elegir (sí, si no se dice nada)]
   let sinResponder = false;
   function pregunta(tituloDialogo, cuerpo, opciones, quien) {
     ocupado = true;
@@ -162,8 +162,9 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     $('dimg').hidden = !quien;
     if (quien) $('dimg').src = cara(quien);
     $('dop').replaceChildren(
-      ...opciones.map(([a, b, f]) => {
+      ...opciones.map(([a, b, f, puede = true]) => {
         const e = crea('button', 'gold', a);
+        e.disabled = !puede;
         if (b) e.append(crea('small', '', b));
         e.onclick = () => {
           sinResponder = false;
@@ -178,7 +179,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       }),
     );
     if (!$('dlg').open) $('dlg').showModal();
-    $('dop').firstChild.focus({ preventScroll: true });
+    $('dop').querySelector('button:enabled')?.focus({ preventScroll: true });
     $('dlg').scrollTop = 0;
   }
   $('dlg').oncancel = (ev) => ev.preventDefault();
@@ -262,6 +263,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
             `Pagarle un extra de ${eur(extra)}`,
             E.caja >= extra ? 'Recupera algo de ánimo y sigue trabajando' : 'No tienes tanto en caja',
             responde(1),
+            E.caja >= extra,
           ],
           ['Pedirle que aguante', p.animo < 12 ? 'Puede que se marche' : 'Pierde más ánimo', responde(2)],
         ],
@@ -274,7 +276,12 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       pregunta(
         t.titulo,
         t.texto,
-        t.opciones.map(([a, b], i) => [a, b, responde(i, () => E.final === 'vendida' && P.terminaFase())]),
+        t.opciones.map(([a, b, puede], i) => [
+          a,
+          puede ? b : `${b}. No te llega la caja`,
+          responde(i, () => E.final === 'vendida' && P.terminaFase()),
+          puede,
+        ]),
         q.persona,
       );
     }
@@ -311,7 +318,16 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
       const p = C.revision(E).find((x) => !x.ok);
       if (p) return `Auditoría a la vista. Falla: ${p.nombre.toLowerCase()}. ${p.texto}.`;
     }
-    if (C.minuto(E) >= Motor.CIERRE_BOLSA) return 'La bolsa ha cerrado. Revisa tus cuentas y cierra el día.';
+    if (C.minuto(E) >= Motor.CIERRE_BOLSA) {
+      // Sin nadie de riesgos, lo que siga abierto de noche no lo corta nadie
+      const bots = E.cuentas.find(
+        (c) => c.gestor.startsWith('bot') && E.bots[Number(c.gestor.slice(3)) - 1]?.mercado === 'BTC',
+      );
+      const abierta = E.cuentas.find((c) => c.posiciones.BTC) || bots;
+      if (abierta && !TORRE && !C.conRol(E, 'riesgos') && !C.jefe(E, 'riesgos'))
+        return `Bitcoin no cierra de noche: ${ficha(abierta.id).nombre} puede amanecer con pérdidas.`;
+      return 'La bolsa ha cerrado. Revisa tus cuentas y cierra el día.';
+    }
     return TORRE
       ? 'Toca una planta para repartir su presupuesto.'
       : 'Toca los rótulos sobre las mesas para repartir el trabajo.';
@@ -721,7 +737,7 @@ function iniciaEmpresa({ fase, titulo, lema, sede, sala: creaSala, frases, conLl
     const dt = Math.min(1.5, (ahora - ultimo) / 1000);
     ultimo = ahora;
     if (ocupado || document.hidden) return;
-    E = Motor.aplica(E, { tipo: 'pasaTiempo', segundos: dt }).estado;
+    if (vel) E = Motor.aplica(E, { tipo: 'pasaTiempo', segundos: dt }).estado; // en pausa no se aprende
     resto += dt * vel * 4 * (solo ? RITMO_SOLO : 1); // a x1, cada segundo son cuatro minutos
     let minutos = Math.floor(resto);
     resto -= minutos;

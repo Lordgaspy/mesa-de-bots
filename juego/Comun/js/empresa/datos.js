@@ -544,6 +544,7 @@ const NOTICIAS = [
 //   caja: se multiplica por la escala de la fase. dias: días de gastos. apagon: minutos sin operar.
 //   con: a qué clientes puede referirse {peor}: 'fondo' o 'negocio'
 //   leve: lo puede resolver un jefe de operaciones (con la opción `auto`)
+//   forzoso: se paga aunque no haya caja (multas y subidas de precio); lo demás hay que poder pagarlo
 //   azar: { p, si, no, txtSi, txtNo } tira una moneda trucada
 const ESCALA = { 2: 1, 3: 7, 4: 45, 5: 420 };
 const EVENTOS = {
@@ -702,6 +703,7 @@ const EVENTOS = {
       {
         t: 'Rechazarlo',
         d: 'Te sube las tarifas: {caja}. +6 de reputación',
+        forzoso: true,
         ef: { caja: -18, reputacion: 6 },
       },
     ],
@@ -773,6 +775,7 @@ const EVENTOS = {
       {
         t: 'Quedarte con tu gente',
         d: 'Pierdes el contrato del consultor: {caja}. +14 de ánimo',
+        forzoso: true,
         ef: { caja: -25, animo: 14 },
       },
     ],
@@ -805,6 +808,7 @@ const EVENTOS = {
   },
   compra: {
     fases: [5],
+    pide: 'fondoLibre',
     titulo: 'Una gestora pequeña está en venta',
     texto: 'Tiene buenos clientes, malas cuentas y prisa.',
     opciones: [

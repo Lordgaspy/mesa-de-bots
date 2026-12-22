@@ -274,3 +274,14 @@ test('un dilema de bolsa espera a que abra, y no salen dos seguidos', () => {
   T.t += 60;
   assert.equal(m.dilemaListo(T), 3);
 });
+
+test('al vender, los límites no pasan a la siguiente compra', () => {
+  let S = m.fresh();
+  const haz = (tipo, datos) => (S = m.Habitacion.aplica(S, { tipo, ...datos }).estado);
+  haz('comprar', { activo: 0, cuanto: 100 });
+  haz('limites', { activo: 0, campo: 'sl', valor: 2 });
+  haz('limites', { activo: 0, campo: 'tp', valor: 3 });
+  haz('vender', { activo: 0 });
+  assert.equal(S.a[0].sl, 0);
+  assert.equal(S.a[0].tp, 0);
+});

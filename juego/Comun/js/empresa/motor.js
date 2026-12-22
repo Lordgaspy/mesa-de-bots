@@ -16,6 +16,7 @@ const Motor = (() => {
   // menos arriesga en cada operación
   const PARTE = { 2: [0.35, 0.65, 1], 3: [0.18, 0.34, 0.6], 4: [0.09, 0.18, 0.34], 5: [0.07, 0.14, 0.26] };
   const DIAS_AUDITORIA = { 3: 3, 4: 4, 5: 4 };
+  const DIAS_PARA_VOLVER = 10; // lo que tarda en volver un fondo que se ha marchado
   const DIAS_ENTRE_LLAMADAS = 8; // lo que espera el rival antes de tentar a otro cliente
   const MAX_CUENTAS = { 2: 4, 3: 6, 4: 7, 5: 12 };
   const METAS = {
@@ -251,6 +252,7 @@ const Motor = (() => {
     e.rival.proxima ??= 0; // día desde el que puede volver a tentar a un cliente
     e.rival.ultimo ??= ''; // a quién tentó la última vez
     e.indultos ??= 0;
+    e.idos ??= {}; // día en que se marchó cada cliente
     e.proximaHistoria ??= 0;
     e.taller = (Array.isArray(e.taller) ? e.taller : []).slice(0, 3).map((r) => Taller.limpia(r)); // bots del jugador
     for (const p of e.equipo) {
@@ -435,6 +437,8 @@ const Motor = (() => {
     const b = e.bots[Number(c.gestor.slice(3)) - 1];
     for (const id in c.posiciones) if (id !== b.mercado) cierra(e, c, id);
     if (!abierto(e, b.mercado) || !permitido(c, b.mercado)) return;
+    // Si el cliente quiere pocas operaciones, no entra cuando ya no le quedaría una para salir
+    const sinMargen = ficha(c.id).regla === 'calma' && c.operaciones > MAX_OPERACIONES - 2;
     const m = e.mercados[b.mercado];
     const p = c.posiciones[b.mercado];
     const dentro = !!p;
@@ -450,7 +454,7 @@ const Motor = (() => {
         )
       : ESTRATEGIAS[b.estrategia](m.historial, MERCADOS[b.mercado].vol);
     // Afinado, descarta parte de las compras contra la tendencia
-    if (opina === 1 && !dentro && !(m.deriva < 0 && azar() < 0.25 * e.mejoras.algoritmo))
+    if (opina === 1 && !dentro && !sinMargen && !(m.deriva < 0 && azar() < 0.25 * e.mejoras.algoritmo))
       abre(e, c, b.mercado, valor(e, c) * PARTE[e.fase][c.riesgo]);
     else if (opina === 0 && dentro) cierra(e, c, b.mercado);
   }
@@ -487,7 +491,8 @@ const Motor = (() => {
     if (p && !p.libre && (!noche || e.compras.sucursal)) decide(e, c, acierto(e, p), azar);
   }
   // Corte automático: sale antes de que la pérdida llegue al límite del cliente
-  function vigila(e, c, di) {
+  // De noche también corta, pero nadie llama por teléfono hasta la mañana
+  function vigila(e, c, di, noche) {
     const hayCorte =
       conRol(e, 'riesgos') || jefe(e, 'riesgos') || (e.fase === 5 && saturacion(e, 'riesgo') <= 1);
     const limite = ficha(c.id).max;
@@ -502,7 +507,7 @@ const Motor = (() => {
       c.cortada = true;
       di('op', `Riesgos corta las pérdidas de ${ficha(c.id).nombre} en ${porcentaje(-pierde / 100)}.`);
     }
-    if (!c.avisada && pierde >= limite) {
+    if (!noche && !c.avisada && pierde >= limite) {
       c.avisada = true;
       e.auditoria.excesos++;
       if (e.fase === 5) c.confianza = entre(c.confianza - 4, 0, 100);
@@ -579,11 +584,19 @@ const Motor = (() => {
   const deQuien = (e, v) => peorCuenta({ cuentas: e.cuentas.filter((c) => encajaCliente(c, v.con)) });
   const socio = (e) => persona(e, 'leo') || persona(e, 'sara');
   const importe = (e, x) => x * ESCALA[e.fase];
+  // Lo que se paga por elegirlo hay que tenerlo. Una multa o una subida de precios (forzoso) llega igual
+  const puedePagar = (e, o) => o.forzoso || !(o.ef?.caja < 0) || e.caja + importe(e, o.ef.caja) >= 0;
+  // Fondos que podrían llegar: ni están ya contigo ni se han ido hace poco
+  const fondosLibres = (e) =>
+    e.cuentas.length >= MAX_CUENTAS[5]
+      ? []
+      : Object.keys(FONDOS).filter((id) => !cuentaDe(e, id) && !(e.dia - e.idos[id] < DIAS_PARA_VOLVER));
   function eventoPosible(e, id) {
     const v = EVENTOS[id];
     if (v.oculto) return false;
     if (!v.fases.includes(e.fase) || (v.unico && e.eventosVistos.includes(id))) return false;
     if (v.pide === 'socio' && !socio(e)) return false;
+    if (v.pide === 'fondoLibre' && !fondosLibres(e).length) return false;
     // Cuando Sara ya es socia, nadie se la puede llevar
     if (id === 'rival' && socio(e).id === 'sara' && e.marcas.saraSocia) return false;
     return !(v.evita && e.compras[v.evita]) && (!v.titulo.includes('{peor}') || !!deQuien(e, v));
@@ -600,7 +613,7 @@ const Motor = (() => {
     const v = EVENTOS[id];
     const ops = jefe(e, 'operaciones');
     if (v.leve && ops) {
-      const o = v.opciones[v.auto];
+      const o = puedePagar(e, v.opciones[v.auto]) ? v.opciones[v.auto] : v.opciones[1 - v.auto];
       const txt = resuelve(e, o, azar);
       return di(
         'op',
@@ -641,6 +654,7 @@ const Motor = (() => {
       seVaPeor: () => {
         if (!peor) return;
         e.cuentas = e.cuentas.filter((c) => c !== peor);
+        e.idos[peor.id] = e.dia;
         e.perdidos++;
       },
       pierdePeor: () => {
@@ -695,7 +709,7 @@ const Motor = (() => {
     return {
       titulo: pon(v.titulo),
       texto: pon(v.texto),
-      opciones: v.opciones.map((o) => [pon(o.t), pon(o.d, o.ef || o.azar?.si)]),
+      opciones: v.opciones.map((o) => [pon(o.t), pon(o.d, o.ef || o.azar?.si), puedePagar(e, o)]),
     };
   }
 
@@ -751,7 +765,7 @@ const Motor = (() => {
       return true;
     };
     if (e.fase === 5 && una('rivalOferta', r.fuerza >= 60)) return;
-    if (e.fase === 5 && una('rivalVenta', r.fuerza <= 22)) return;
+    if (e.fase === 5 && una('rivalVenta', r.fuerza <= 22 && fondosLibres(e).length > 0)) return;
     if (e.fase === 4 && una('rivalPacto', e.dia % 3 === 0)) return;
     if (una(`rivalRumor`, r.fuerza >= 35 && azar() < 0.3)) return;
     // Tienta a un cliente descontento, sin insistir: ni al mismo dos veces seguidas ni cada pocos días
@@ -779,7 +793,7 @@ const Motor = (() => {
     }
     for (const c of e.cuentas) {
       trabaja(e, c, azar, noche);
-      if (!noche) vigila(e, c, di);
+      vigila(e, c, di, noche);
     }
     if (noche) return;
     if (m === 540) di('campana', 'Abre la bolsa.');
@@ -962,7 +976,10 @@ const Motor = (() => {
     if (e.momento !== 'abierto' || minuto(e) < CIERRE_BOLSA) return 'Todavía no se puede cerrar el día.';
     compara(e);
     const filas = e.cuentas.map((c) => cierraCuenta(e, c));
-    e.perdidos += filas.filter((f) => f.seVa).length;
+    for (const f of filas.filter((x) => x.seVa)) {
+      e.perdidos++;
+      e.idos[f.cuenta] = e.dia;
+    }
     e.cuentas = e.cuentas.filter((c) => c.confianza > 10);
     const gasto = gastos(e);
     e.caja -= gasto;
@@ -1049,8 +1066,8 @@ const Motor = (() => {
 
   // ---------- Torre y crisis ----------
   function llegaFondo(e, azar) {
-    const libres = Object.keys(FONDOS).filter((id) => !cuentaDe(e, id) && !e.perdidosIds?.includes(id));
-    if (!libres.length || e.cuentas.length >= MAX_CUENTAS[5]) return '';
+    const libres = fondosLibres(e);
+    if (!libres.length) return '';
     const grandes = libres.filter((id) => FONDOS[id].desde === 5);
     const id = elige(azar, grandes.length ? grandes : libres);
     const c = cuentaNueva(id, { confianza: 45 + e.reputacion / 5 });
@@ -1186,7 +1203,8 @@ const Motor = (() => {
         p.libre = true;
         p.animo = entre(p.animo + 35, 0, 100);
         di('op', `${n} se va a casa a descansar.`);
-      } else if (i === 1 && e.caja >= extra) {
+      } else if (i === 1) {
+        if (e.caja < extra) return 'No hay dinero en caja.';
         e.caja -= extra;
         p.animo = entre(p.animo + 22, 0, 100);
         di('op', `Le pagas un extra a ${n}.`);
@@ -1198,6 +1216,7 @@ const Motor = (() => {
         di('op', `${n} aguanta, de mala gana.`);
       }
     } else if (q.tipo === 'dilema') {
+      if (!puedePagar(e, EVENTOS[q.evento].opciones[i])) return 'No hay dinero en caja.';
       const t = textoDilema(e, q);
       const txt = resuelve(e, EVENTOS[q.evento].opciones[i], azar, q);
       di('op', `${t.titulo}: ${t.opciones[i][0].toLowerCase()}. ${txt}`.trim(), { resultado: txt });
@@ -1645,6 +1664,7 @@ const Motor = (() => {
       objetivoCumplido,
       textoDilema,
       importe,
+      puedePagar,
       sueldos,
     },
   };

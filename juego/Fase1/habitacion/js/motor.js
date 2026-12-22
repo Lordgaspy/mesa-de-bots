@@ -387,6 +387,8 @@ function sell(S, i) {
   S.cash += g;
   a.u = 0;
   a.c = 0;
+  a.sl = 0; // los límites eran para esta compra
+  a.tp = 0;
   S.ops++;
   return r;
 }

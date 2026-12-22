@@ -67,6 +67,9 @@ class Jugador {
         (x.ef?.reputacion || 0);
       opcion = mala(o[0]) <= mala(o[1]) ? 0 : 1;
     }
+    // Si no llega la caja, la otra
+    if (q.tipo === 'dilema' && !C.puedePagar(e, EVENTOS[q.evento].opciones[opcion]))
+      opcion = EVENTOS[q.evento].opciones.findIndex((o) => C.puedePagar(e, o));
     this.haz({ tipo: 'responder', opcion });
   }
   gestiona() {

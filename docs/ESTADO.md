@@ -172,6 +172,7 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
   // Contadores y registro
   "ingresos": 0,
   "perdidos": 0,
+  "idos": { "alba": 62 }, // día en que se marchó cada cliente
   "llamadas": 0,
   "decisiones": 0,
   "segundos": 0,

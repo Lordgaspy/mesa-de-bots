@@ -32,6 +32,7 @@ test('se puede responder cualquier dilema, en cualquier fase y con cualquier opc
     for (const [id, v] of Object.entries(EVENTOS))
       v.opciones.forEach((_, i) => {
         const e = con(fase, ['sara', 'leo', 'nora', 'omar', 'irene', 'dani', 'clara', 'bruno', 'rosa']);
+        e.caja = 1e7;
         const t = Motor.consulta.textoDilema(e, { evento: id, cuenta: 'carmen', persona: v.quien });
         assert.ok(!/[{}]|undefined|NaN/.test(JSON.stringify(Object.values(t)).replace(/[[\]]/g, '')), id);
         const s = dilema(e, id, i, v.quien || '');

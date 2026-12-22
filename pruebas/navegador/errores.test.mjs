@@ -182,3 +182,41 @@ test(
     assert.equal((await guardada(p)).habitacion.t, t);
   },
 );
+
+test('en pausa no se gana experiencia', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, { up: { pod: 20, mon: 0, piz: 0, bro: 0, pc: 0 } });
+  await p.locator('#mgo').click();
+  await p.locator('#s0').click();
+  const antes = await p.textContent('#xp');
+  await p.waitForTimeout(1500);
+  assert.equal(await p.textContent('#xp'), antes);
+  await p.locator('#s1').click();
+  await p.waitForTimeout(1500);
+  assert.notEqual(await p.textContent('#xp'), antes);
+
+  await retoca(p, GARAJE, (x) => Object.assign(x, { empresa: 'ejemplo', fase: 2 }));
+  await p.locator('#mgo').click();
+  await p.locator('#s0').click();
+  const xp = await p.textContent('#xp');
+  await p.waitForTimeout(2500);
+  assert.equal(await p.textContent('#xp'), xp);
+});
+
+test('una opción que no puedes pagar sale desactivada', { timeout: 60000 }, async () => {
+  const p = await pagina();
+  await habitacion(p, {}, { empresa: 'ejemplo', fase: 2 });
+  await p.goto(url(GARAJE));
+  await retoca(p, GARAJE, (x) => {
+    x.empresa.caja = 5;
+    x.empresa.visita = null;
+    x.empresa.cola = [{ tipo: 'dilema', evento: 'apagon', cuenta: '' }];
+  });
+  await p.locator('#mgo').click();
+  const opciones = p.locator('#dop button');
+  await opciones.first().waitFor();
+  assert.ok(await opciones.nth(0).isDisabled());
+  assert.match(await opciones.nth(0).textContent(), /No te llega la caja/);
+  await opciones.nth(1).click();
+  assert.ok(await p.locator('#dlg').isHidden());
+});

@@ -108,7 +108,7 @@ async function entra(juego) {
 // Responde a todo lo que salga con la primera opción hasta que no quede ningún diálogo
 async function responde(juego, pagina) {
   for (let i = 0; i < 12 && (await juego.locator('#dlg').isVisible()); i++) {
-    await juego.locator('#dop button').first().click();
+    await juego.locator('#dop button:enabled').first().click();
     await pagina.waitForTimeout(350);
   }
 }

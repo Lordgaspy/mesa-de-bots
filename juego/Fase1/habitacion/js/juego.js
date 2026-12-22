@@ -782,7 +782,7 @@ const Snd = creaSonido();
       dt = Math.min(1.5, (now - last) / 1000);
     last = now;
     if (busy || document.hidden) return;
-    haz('tiempo', { dt });
+    if (sp) haz('tiempo', { dt }); // en pausa no se aprende
     acc += dt * sp * 2;
     while (acc >= 1 && !busy) {
       acc--;

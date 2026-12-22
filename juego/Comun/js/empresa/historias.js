@@ -328,6 +328,7 @@ const HISTORIAS = {
       {
         t: 'Reconocer los errores',
         d: 'Multa de {caja}. Expediente limpio',
+        forzoso: true,
         ef: { caja: -28, limpia: 1, vinculo: 12 },
       },
       { t: 'Negarlo todo', d: 'Mancha tu expediente', ef: { expediente: 1, vinculo: -20 } },
@@ -483,6 +484,7 @@ const HISTORIAS = {
       {
         t: 'Denunciarlo, y denunciarte',
         d: 'Multa de {caja}. Expediente limpio y +5 de reputación',
+        forzoso: true,
         ef: { caja: -55, limpia: 1, reputacion: 5 },
       },
     ],
@@ -494,6 +496,7 @@ const HISTORIAS = {
       {
         t: 'Colaborar',
         d: 'Multa de {caja}. −8 de reputación',
+        forzoso: true,
         ef: { caja: -60, reputacion: -8, limpia: 1 },
       },
       { t: 'No sé nada', d: '−18 de reputación', ef: { reputacion: -18 } },
@@ -506,6 +509,7 @@ const HISTORIAS = {
       {
         t: 'Contar la verdad',
         d: 'Devuelves {caja}. −8 de reputación y expediente limpio',
+        forzoso: true,
         ef: { caja: -90, reputacion: -8, limpia: 1 },
       },
       {

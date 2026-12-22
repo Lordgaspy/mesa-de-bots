@@ -28,6 +28,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - El fondo que quiere irse tiene nombre, y si le cobras la penalización se marcha.
 - Irene solo denuncia a clientes con empleados.
 - El rumor de Kilovento y el chivatazo de Pixunte esperan a que abra la bolsa.
+- Los bots respetan el máximo de operaciones que pide un cliente.
+- Riesgos corta pérdidas también de noche. Sin nadie de riesgos, un aviso recuerda que Bitcoin no cierra.
+- No se puede elegir una opción que la caja no paga. Las multas llegan igual.
+- La gestora en venta solo aparece si queda algún fondo por llegar, y un fondo que se marcha tarda diez días en
+  poder volver.
+- En pausa no se gana experiencia, y los límites de una compra se borran al vender.
 - La habitación recuerda qué noticias han salido al volver a abrir la partida.
 
 ## [1.0.0] - 2026-12-20

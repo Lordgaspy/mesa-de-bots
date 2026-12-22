@@ -381,3 +381,118 @@ test('el cierre cuenta lo que pasa con el contrato, también si el fondo se va',
   assert.equal(C.cuentaDe(seVa.e, 'alba'), undefined);
   assert.equal(seVa.e.perdidos, 1);
 });
+
+test('un bot respeta el máximo de operaciones del cliente', () => {
+  let ops = 0;
+  for (let s = 1; s <= 60; s++) {
+    let e = empresa(3, 'paco');
+    Object.assign(e, { semilla: s * 7919, minuto: (e.dia - 1) * 1440 + 510 });
+    e.bots[0] = { mercado: 'BTC', estrategia: s % 2 ? 'tendencia' : 'rebote' };
+    e = haz(e, { tipo: 'asignar', cuenta: 'paco', gestor: 'bot1' });
+    for (let i = 0; i < 20; i++) {
+      e.cola = [];
+      e = haz(e, { tipo: 'avanzar', minutos: 30 });
+    }
+    const c = C.cuentaDe(e, 'paco');
+    ops += c.operaciones;
+    assert.ok(!c.normaRota, `semilla ${s}: ${c.operaciones} operaciones`);
+  }
+  assert.ok(ops > 25, `y sigue operando: ${ops}`);
+});
+
+test('riesgos también corta las pérdidas de noche', () => {
+  const noche = (conOmar) => {
+    let mal = 0;
+    for (let s = 1; s <= 80; s++) {
+      let e = empresa(3, 'carmen');
+      e.semilla = s * 7919;
+      if (conOmar) e.equipo.push(Motor.personaNueva('omar'));
+      e = haz(e, { tipo: 'asignar', cuenta: 'carmen', gestor: 'bot1' });
+      e.politica.corte = 50;
+      const c = C.cuentaDe(e, 'carmen');
+      const v = c.efectivo;
+      c.posiciones.BTC = {
+        lado: 1,
+        unidades: v / e.mercados.BTC.precio,
+        entrada: v,
+        pagado: v,
+        desde: e.minuto,
+      };
+      c.efectivo = 0;
+      c.base = v;
+      const r = cierra(e).estado;
+      if (!C.cuentaDe(r, 'carmen')) continue;
+      const m = haz(r, { tipo: 'pasarNoche' });
+      assert.deepEqual(m.cola, [], 'nadie llama de madrugada');
+      if (C.hoy(m, C.cuentaDe(m, 'carmen')) * 100 <= -2) mal++;
+    }
+    return mal;
+  };
+  assert.ok(noche(false) > 15);
+  assert.equal(noche(true), 0);
+});
+
+test('no se elige lo que no se puede pagar, pero las multas llegan igual', () => {
+  const e = empresa(5);
+  e.caja = 1000;
+  const pon = (evento, cuenta = '') => (e.cola = [{ tipo: 'dilema', evento, cuenta, persona: '' }]);
+  pon('compra');
+  assert.deepEqual(
+    [...C.textoDilema(e, e.cola[0]).opciones.map((o) => o[2])],
+    [false, true],
+  );
+  haz(e, { tipo: 'responder', opcion: 0 }, true);
+  haz(e, { tipo: 'responder', opcion: 1 });
+  pon('brokerCae');
+  assert.ok(haz(e, { tipo: 'responder', opcion: 0 }).caja < 0, 'una multa no se elige');
+  // Siempre queda algo que responder
+  e.caja = 0;
+  for (const evento in EVENTOS) {
+    pon(evento);
+    assert.ok(
+      C.textoDilema(e, e.cola[0]).opciones.some((o) => o[2]),
+      evento,
+    );
+  }
+  // Y un extra que no puedes pagar tampoco
+  const f = empresa(2);
+  f.caja = 3;
+  f.cola = [{ tipo: 'queja', persona: 'sara' }];
+  haz(f, { tipo: 'responder', opcion: 1 }, true);
+});
+
+test('la gestora en venta solo sale si queda algún fondo por llegar', () => {
+  const salen = (e) => {
+    const vistos = new Set();
+    for (let i = 0; i < 300; i++) {
+      const x = haz({ ...e, semilla: i * 7919 }, { tipo: 'prueba', que: 'dilema' });
+      if (x.cola[0]) vistos.add(x.cola[0].evento);
+    }
+    return vistos;
+  };
+  const e = empresa(5);
+  assert.ok(salen(e).has('compra'));
+  for (const id in FONDOS) if (!C.cuentaDe(e, id)) e.cuentas.push(Motor.cuentaNueva(id));
+  assert.ok(!salen(e).has('compra'));
+});
+
+test('un fondo que se marcha tarda diez días en poder volver', () => {
+  let e = empresa(5);
+  for (const id in FONDOS) if (!C.cuentaDe(e, id)) e.cuentas.push(Motor.cuentaNueva(id));
+  for (const c of e.cuentas) Object.assign(c, { confianza: 90, operaciones: 1, contrato: null });
+  C.cuentaDe(e, 'isla').confianza = 0;
+  Object.assign(e, { caja: 1e7, reputacion: 90 });
+  for (const d of Object.values(e.departamentos)) d.nivel = 5;
+  const seFue = e.dia;
+  e = cierra(e).estado;
+  assert.ok(!C.cuentaDe(e, 'isla'));
+  while (!C.cuentaDe(e, 'isla') && e.dia < seFue + 30) {
+    e = haz(e, { tipo: 'pasarNoche' });
+    if (C.cuentaDe(e, 'isla')) break;
+    for (const c of e.cuentas) Object.assign(c, { confianza: 90, operaciones: 1, contrato: null });
+    Object.assign(e, { crisis: null, crisisDia: 0, cola: [] });
+    e = cierra(e).estado;
+    e.final = '';
+  }
+  assert.ok(e.dia - seFue >= 10 && e.dia - seFue <= 13, `vuelve a los ${e.dia - seFue} días`);
+});

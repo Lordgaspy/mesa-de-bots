@@ -9,10 +9,9 @@ const Automatico = (() => {
     if (q.tipo === 'llamada') return 1; // explicarlo con calma
     if (q.tipo === 'visita' || q.tipo === 'queja') return 0;
     if (!dilemas) return null;
-    return Math.max(
-      0,
-      EVENTOS[q.evento].opciones.findIndex((o) => !o.ef?.expediente), // nada ilegal
-    );
+    const { opciones } = EVENTOS[q.evento];
+    const legal = opciones.findIndex((o) => !o.ef?.expediente && C.puedePagar(e, o)); // nada ilegal
+    return legal >= 0 ? legal : opciones.findIndex((o) => C.puedePagar(e, o));
   }
 
   // A quién pasarle las cuentas que llevas tú
