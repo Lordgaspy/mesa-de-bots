@@ -11,7 +11,7 @@ function pantallaEquipo(J) {
           ? 'Todavía os estáis conociendo.'
           : 'No se fía de ti.';
   const tarjetaPersona = (p) =>
-    `<div class="card"><div class="cli"><img class="av" alt="" src="${J.cara(p.id)}"><div><div class="row"><h3>${PERSONAS[p.id].nombre}</h3><b id="pe-${p.id}"></b></div><p>${p.area ? AREAS[p.area].nombre : PERSONAS[p.id].detalle}</p><div class="conf"><span>Ánimo</span><span class="bar"><i id="pb-${p.id}"></i></span><span id="pa-${p.id}"></span></div></div></div><p id="pd-${p.id}" style="margin-top:8px"></p><div class="act">${J.fase === 4 && !p.area ? `<button class="gold" data-asciende="${p.id}">Ascender</button>` : ''}<button data-despide="${p.id}">Despedir</button></div></div>`;
+    `<div class="card"><div class="cli"><img class="av" alt="" src="${J.cara(p.id)}"><div><div class="row"><h3>${PERSONAS[p.id].nombre}</h3><b id="pe-${p.id}"></b></div><p>${p.area ? AREAS[p.area].nombre : PERSONAS[p.id].detalle}</p><div class="conf"><span>Ánimo</span><span class="bar"><i id="pb-${p.id}"></i></span><span id="pa-${p.id}"></span></div></div></div><p id="pd-${p.id}" style="margin-top:8px"></p><div class="act">${J.fase === 4 && !p.area ? `<button class="gold" data-asciende="${p.id}">Ascender</button>` : ''}${p.rol === 'gestor' ? `<button data-forma="${p.id}"></button>` : ''}<button data-despide="${p.id}">Despedir</button></div></div>`;
   function montaEquipo() {
     if (J.TORRE) return;
     const fuera = Object.keys(PERSONAS).filter((id) => PERSONAS[id].desde <= J.fase && !J.C.persona(J.E, id));
@@ -42,6 +42,11 @@ ${bots
     }
     for (const b of J.$('p-equipo').querySelectorAll('[data-despide]'))
       b.onclick = () => despide(b.dataset.despide);
+    for (const b of J.$('p-equipo').querySelectorAll('[data-forma]'))
+      b.onclick = () => {
+        J.haz('formar', { id: b.dataset.forma });
+        J.pinta();
+      };
     for (const b of J.$('p-equipo').querySelectorAll('[data-asciende]'))
       b.onclick = () => asciende(b.dataset.asciende);
     for (const b of J.$('p-equipo').querySelectorAll('[data-taller]'))
@@ -115,6 +120,13 @@ ${bots
       const n = J.C.cuentasDe(J.E, p.id).length;
       const max = J.C.limiteCuentas(J.E, p);
       const gestor = p.rol === 'gestor';
+      const forma = J.$('p-equipo').querySelector(`[data-forma="${p.id}"]`);
+      if (forma) {
+        const tope = p.nivel >= Motor.NIVEL_MAXIMO;
+        const texto = tope ? 'Nivel máximo' : `Formar: ${J.corto(J.C.precioFormar(p))} exp.`;
+        if (forma.textContent !== texto) forma.textContent = texto;
+        forma.disabled = tope || J.E.experiencia < J.C.precioFormar(p);
+      }
       J.pon(
         `pe-${p.id}`,
         p.libre ? 'Tarde libre' : gestor ? `${n} de ${max} cuentas` : p.area ? 'Al mando' : 'Trabajando',
@@ -124,7 +136,7 @@ ${bots
       J.$(`pb-${p.id}`).className = p.animo >= 55 ? 'bien' : p.animo < 25 ? 'mal' : '';
       J.pon(
         `pd-${p.id}`,
-        `${gestor ? `Acierta cerca del ${Math.round(J.C.acierto(J.E, p) * 100)} % de las veces. ` : p.area ? `${AREAS[p.area].detalle} ` : ''}Cobra ${J.eur(p.sueldo)} al día. ${relacion(p)}${gestor && n === 2 && max === 2 ? ' Con dos cuentas se cansa más del doble.' : ''}`,
+        `${gestor ? `Nivel ${p.nivel}. Acierta cerca del ${Math.round(J.C.acierto(J.E, p) * 100)} % de las veces. ` : p.area ? `${AREAS[p.area].detalle} ` : ''}Cobra ${J.eur(p.sueldo)} al día. ${relacion(p)}${gestor && n === 2 && max === 2 ? ' Con dos cuentas se cansa más del doble.' : ''}`,
       );
     }
     J.E.bots.forEach((b, i) => {

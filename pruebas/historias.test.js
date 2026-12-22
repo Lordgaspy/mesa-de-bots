@@ -228,3 +228,25 @@ test('Irene solo denuncia a quien tiene empleados', () => {
   x = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
   assert.equal(x.cola[0].cuenta, 'paco');
 });
+
+test('el rival aguanta los primeros días de la torre', () => {
+  let e = con(4);
+  Object.assign(e.marcas, { rivalLlega: true });
+  Object.assign(e, { reputacion: 100 });
+  e.rival.fuerza = 0;
+  e = Motor.aplica(e, { tipo: 'prueba', que: 'subir' }).estado;
+  assert.ok(e.rival.fuerza >= 40);
+  const llegada = e.dia;
+  for (let i = 0; i < 15 && !e.marcas.rivalVenta; i++) {
+    Object.assign(e, {
+      momento: 'cerrado',
+      minuto: e.dia * 1440 - 340,
+      cola: [],
+      caja: 1e7,
+      reputacion: 100,
+    });
+    e = Motor.aplica(e, { tipo: 'pasarNoche' }).estado;
+  }
+  assert.ok(e.marcas.rivalVenta, 'acaba vendiendo');
+  assert.ok(e.dia - llegada >= 5, `a los ${e.dia - llegada} días`);
+});

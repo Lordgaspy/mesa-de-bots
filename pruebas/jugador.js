@@ -115,6 +115,10 @@ class Jugador {
         });
     }
     for (const id in MEJORAS_XP) this.haz({ tipo: 'mejorar', id });
+    // Lo que sobra: preparar el día y formar a quien menos sabe
+    this.haz({ tipo: 'preparar' });
+    const novato = this.e.equipo.filter((p) => p.rol === 'gestor').sort((a, b) => a.nivel - b.nivel)[0];
+    if (novato) this.haz({ tipo: 'formar', id: novato.id });
   }
   reparte() {
     const orden = [...this.e.cuentas].sort((a, b) => ficha(b.id).capital - ficha(a.id).capital);

@@ -806,6 +806,116 @@ const EVENTOS = {
       { t: 'Restaurar las copias', d: 'Cuatro horas sin operar', ef: { apagon: 240 } },
     ],
   },
+  obras: {
+    fases: [3, 4],
+    leve: true,
+    auto: 0,
+    titulo: 'Obras en el piso de arriba',
+    texto: 'Empiezan a las ocho en punto. El taladro tiene su propio horario de trabajo.',
+    opciones: [
+      { t: 'Alquilar una sala tranquila', d: 'Cuesta {caja}', ef: { caja: -18 } },
+      { t: 'Aguantar', d: '−10 de ánimo en todo el equipo', ef: { animo: -10 } },
+    ],
+  },
+  sueldos: {
+    fases: [3, 4],
+    titulo: 'Un correo para todos, sin querer',
+    texto: 'Alguien ha mandado la hoja de los sueldos a toda la empresa. Nadie dice nada. Eso es lo malo.',
+    opciones: [
+      { t: 'Compensar a quien cobra menos', d: 'Cuesta {caja}. +10 de ánimo', ef: { caja: -26, animo: 10 } },
+      { t: 'Pedir disculpas y seguir', d: '−12 de ánimo en todo el equipo', ef: { animo: -12 } },
+    ],
+  },
+  podcast: {
+    fases: [3, 4],
+    titulo: 'Te invitan a un pódcast',
+    texto: 'Una hora de charla en directo. La última invitada dimitió al día siguiente.',
+    opciones: [
+      {
+        t: 'Ir tú',
+        d: 'Puede darte +8 de reputación o quitarte 5',
+        azar: {
+          p: 0.6,
+          si: { reputacion: 8 },
+          no: { reputacion: -5 },
+          txtSi: 'Cuentas lo del garaje y la gente se ríe contigo.',
+          txtNo: 'Te preguntan por las comisiones y tardas demasiado en contestar.',
+        },
+      },
+      { t: 'Que vaya alguien del equipo', d: 'Le hace ilusión: +8 de ánimo', ef: { animo: 8 } },
+    ],
+  },
+  visitaColegio: {
+    fases: [5],
+    titulo: 'Un colegio quiere ver la torre',
+    texto: 'Es el del barrio del garaje. Treinta niños, dos profesores y una lista de preguntas.',
+    opciones: [
+      {
+        t: 'Abrirles la puerta',
+        d: 'Cuesta {caja} parar una mañana. +7 de reputación',
+        ef: { caja: -12, reputacion: 7 },
+      },
+      { t: 'Decir que ahora no', d: '−3 de reputación', ef: { reputacion: -3 } },
+    ],
+  },
+  calorServidores: {
+    fases: [5],
+    titulo: 'Cuarenta grados en la planta 1',
+    texto: 'El aire acondicionado de los servidores se ha rendido antes que nadie.',
+    opciones: [
+      { t: 'Traer refrigeración de urgencia', d: 'Cuesta {caja}', ef: { caja: -45 } },
+      { t: 'Apagar hasta que enfríe', d: 'Tres horas sin operar', ef: { apagon: 180 } },
+    ],
+  },
+  investigadora: {
+    fases: [5],
+    titulo: 'Tu mejor investigadora tiene otra oferta',
+    texto: 'Es de una universidad. Cobraría la mitad y dormiría el doble.',
+    opciones: [
+      {
+        t: 'Pagarle un laboratorio propio',
+        d: 'Cuesta {caja}. +60 de investigación',
+        ef: { caja: -70, investigacion: 60 },
+      },
+      {
+        t: 'Desearle suerte',
+        d: '−30 de investigación, +5 de reputación',
+        ef: { investigacion: -30, reputacion: 5 },
+      },
+    ],
+  },
+  sinPreguntas: {
+    fases: [5],
+    titulo: 'Un cliente que no quiere preguntas',
+    texto: 'Trae mucho dinero en muchas cuentas pequeñas. Pide que nadie mire de dónde sale.',
+    opciones: [
+      {
+        t: 'No preguntar',
+        d: 'Ganas {caja}. Es ilegal y mancha tu expediente',
+        ef: { caja: 110, expediente: 1 },
+      },
+      { t: 'Cerrarle la puerta', d: '+6 de reputación', ef: { reputacion: 6 } },
+    ],
+  },
+  equipoBarrio: {
+    fases: [5],
+    titulo: 'El equipo del barrio busca patrocinador',
+    texto: 'Llevan once derrotas seguidas. Aseguran que es cuestión de botas.',
+    opciones: [
+      {
+        t: 'Poner el nombre en la camiseta',
+        d: 'Cuesta {caja}. Suele caer bien',
+        azar: {
+          p: 0.75,
+          si: { caja: -20, reputacion: 9 },
+          no: { caja: -20, reputacion: 3 },
+          txtSi: 'Empatan. El barrio entero lo celebra.',
+          txtNo: 'Doce derrotas. Al menos las botas son bonitas.',
+        },
+      },
+      { t: 'Mandarles un balón', d: 'Un detalle: +1 de reputación', ef: { reputacion: 1 } },
+    ],
+  },
   compra: {
     fases: [5],
     pide: 'fondoLibre',

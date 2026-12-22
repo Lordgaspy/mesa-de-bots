@@ -8,7 +8,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 - README con la misma estructura que Vortex Arena: insignias, galería de capturas, tabla de funciones,
   arquitectura, aplicación del curso de IA y versión en inglés.
+- La experiencia siempre tiene en qué gastarse: formar a cada gestor hasta el nivel 12 y preparar el día.
+- Ocho dilemas nuevos, cinco de ellos para la torre.
 - Licencia MIT, este CHANGELOG, la hoja de ruta y la historia del proyecto.
+
+### Cambiado
+
+- La reputación cuesta más de subir cuanto más alta es, y por encima de 75 se desgasta sola.
+- Las multas por algo ilegal dependen de lo que tengas en caja y crecen si reincides.
+- No se repite ninguno de los ocho últimos dilemas (antes, cuatro).
+- El rival llega a la torre con fuerza y aguanta al menos cuatro días.
 
 ### Corregido
 

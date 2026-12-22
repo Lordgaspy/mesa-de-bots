@@ -437,10 +437,7 @@ test('no se elige lo que no se puede pagar, pero las multas llegan igual', () =>
   e.caja = 1000;
   const pon = (evento, cuenta = '') => (e.cola = [{ tipo: 'dilema', evento, cuenta, persona: '' }]);
   pon('compra');
-  assert.deepEqual(
-    [...C.textoDilema(e, e.cola[0]).opciones.map((o) => o[2])],
-    [false, true],
-  );
+  assert.deepEqual([...C.textoDilema(e, e.cola[0]).opciones.map((o) => o[2])], [false, true]);
   haz(e, { tipo: 'responder', opcion: 0 }, true);
   haz(e, { tipo: 'responder', opcion: 1 });
   pon('brokerCae');
@@ -495,4 +492,76 @@ test('un fondo que se marcha tarda diez días en poder volver', () => {
     e.final = '';
   }
   assert.ok(e.dia - seFue >= 10 && e.dia - seFue <= 13, `vuelve a los ${e.dia - seFue} días`);
+});
+
+test('la experiencia siempre tiene en qué gastarse', () => {
+  let e = empresa(3);
+  e.experiencia = 5000;
+  const sara = () => C.persona(e, 'sara');
+  const antes = C.acierto(e, sara());
+  const precio = C.precioFormar(sara());
+  e = haz(e, { tipo: 'formar', id: 'sara' });
+  assert.equal(sara().nivel, 1);
+  assert.equal(e.experiencia, 5000 - precio);
+  assert.ok(C.acierto(e, sara()) > antes);
+  assert.ok(C.precioFormar(sara()) > precio, 'cada nivel cuesta más');
+  sara().nivel = 12;
+  haz(e, { tipo: 'formar', id: 'sara' }, true);
+  haz(e, { tipo: 'formar', id: 'omar' }, true);
+
+  const normal = C.acierto(e, sara());
+  e = haz(e, { tipo: 'preparar' });
+  assert.ok(C.acierto(e, sara()) > normal);
+  haz(e, { tipo: 'preparar' }, true); // una vez al día
+  e.dia++;
+  assert.equal(C.acierto(e, sara()), normal, 'solo dura hoy');
+  e.experiencia = 0;
+  haz(e, { tipo: 'preparar' }, true);
+});
+
+test('la reputación alta cuesta más de subir y hay que mantenerla', () => {
+  const sube = (rep) => {
+    const e = empresa(3, 'carmen');
+    Object.assign(e, { caja: 50000, reputacion: rep });
+    e.auditoria.dia = e.dia;
+    return informe(cierra(e)).auditoria.sube;
+  };
+  assert.ok(sube(50) > sube(70) && sube(70) > sube(90));
+  const e = empresa(3, 'carmen');
+  Object.assign(e, { caja: 50000, reputacion: 100 });
+  Object.assign(C.cuentaDe(e, 'carmen'), { confianza: 70, operaciones: 1 });
+  assert.ok(cierra(e).estado.reputacion < 99.5);
+});
+
+test('las trampas se pagan más caras si eres rico o reincides', () => {
+  const multa = (cambios) => {
+    const e = Object.assign(empresa(4, 'alba'), { reputacion: 80, expediente: 1 }, cambios);
+    e.auditoria.dia = e.dia;
+    const r = cierra(e);
+    return { ...informe(r).auditoria, e: r.estado };
+  };
+  const pobre = multa({ caja: 30000 });
+  const rico = multa({ caja: 900000 });
+  const otraVez = multa({ caja: 900000, sanciones: 2 });
+  assert.ok(rico.multa > pobre.multa * 3);
+  assert.ok(otraVez.multa > rico.multa);
+  assert.equal(pobre.e.sanciones, 1);
+  assert.ok(C.cuentaDe(otraVez.e, 'alba').confianza < C.cuentaDe(rico.e, 'alba').confianza);
+  assert.equal(multa({ caja: 900000, expediente: 0 }).multa, 0, 'sin trampas no hay nada que pagar');
+});
+
+test('en la torre los dilemas tardan en repetirse', () => {
+  let e = empresa(5);
+  const orden = [];
+  for (let i = 0; i < 24; i++) {
+    e.caja = 1e7;
+    e = haz(e, { tipo: 'prueba', que: 'dilema' });
+    orden.push(e.cola[0].evento);
+    e.cola = [];
+  }
+  orden.forEach((id, i) => {
+    const antes = orden.lastIndexOf(id, i - 1);
+    if (i && antes >= 0) assert.ok(i - antes > 8, `${id} se repite a los ${i - antes}`);
+  });
+  assert.ok(new Set(orden).size >= 12);
 });

@@ -6,17 +6,29 @@ function pantallaCierre(J) {
     const caja = J.crea('div');
     caja.append(
       ...a.puntos.map(J.puntoAuditoria),
+      ...sanciones(a),
       J.crea(
         'p',
         a.fallos ? 'neg' : 'pos',
         a.fallos
           ? `Multa de ${J.eur(a.multa)} y −${9 * a.fallos} de reputación.`
-          : 'Todo en orden. +10 de reputación.',
+          : `Todo en orden. +${a.sube} de reputación.`,
       ),
     );
     J.pregunta(a.fallos ? 'Auditoría con fallos' : 'Auditoría limpia', caja, [['Entendido', '', null]]);
     return caja;
   }
+  // Lo ilegal se explica aparte: cuánto cuesta y qué pasa si se repite
+  const sanciones = (a) =>
+    a.sanciones
+      ? [
+          J.crea(
+            'p',
+            'neg',
+            `${J.eur(a.sancion)} de la multa son por lo ilegal, y sube cada vez que te pillan.${a.sanciones > 1 ? ` Van ${a.sanciones}: tus clientes se enteran, −6 de confianza en todas las cuentas.` : ''}`,
+          ),
+        ]
+      : [];
   const PORQUE = (f) => {
     const n = ficha(f.cuenta);
     if (f.seVa)
@@ -80,9 +92,10 @@ function pantallaCierre(J) {
           fallados.length ? 'neg' : 'pos',
           fallados.length
             ? `Auditoría con fallos: multa de ${J.eur(auditoria.multa)} y −${9 * fallados.length} de reputación.`
-            : 'Auditoría limpia: +10 de reputación.',
+            : `Auditoría limpia: +${auditoria.sube} de reputación.`,
         ),
         ...fallados.map(J.puntoAuditoria),
+        ...sanciones(auditoria),
       );
     const preocupa = (f) =>
       f.seVa || f.normaRota || !f.fija || f.confianza < 30 || (f.contrato && f.contrato.ok !== true);

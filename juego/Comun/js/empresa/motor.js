@@ -14,6 +14,9 @@ const Motor = (() => {
   const PRESTAMO = { 2: 250, 3: 1500, 4: 12000, 5: 90000 };
   // Parte del dinero que se invierte: prudente, normal, atrevido. Cuanto más grande es la empresa,
   // menos arriesga en cada operación
+  // «Preparar el día»: experiencia a cambio de que hoy el equipo acierte más
+  const PREPARAR = { 2: 150, 3: 500, 4: 1500 };
+  const NIVEL_MAXIMO = 12;
   const PARTE = { 2: [0.35, 0.65, 1], 3: [0.18, 0.34, 0.6], 4: [0.09, 0.18, 0.34], 5: [0.07, 0.14, 0.26] };
   const DIAS_AUDITORIA = { 3: 3, 4: 4, 5: 4 };
   const DIAS_PARA_VOLVER = 10; // lo que tarda en volver un fondo que se ha marchado
@@ -72,6 +75,7 @@ const Motor = (() => {
   // En la torre ya no hay mejoras de experiencia: el trabajo en persona suma investigación
   const porTrabajo = (e) => (e.fase === 5 ? 0.2 : (1 + ritmo(e) * 0.3) * (e.muebles.silla ? 1.5 : 1));
   const precioMejora = (e, id) => Math.ceil(MEJORAS_XP[id].c * MEJORAS_XP[id].g ** e.mejoras[id]);
+  const precioFormar = (p) => Math.ceil(150 * 1.4 ** p.nivel);
   const numBots = (e) =>
     e.fase === 5 ? 2 * e.departamentos.servidores.nivel : 1 + !!e.compras.bot2 + !!e.compras.bot3;
 
@@ -97,7 +101,12 @@ const Motor = (() => {
   // Cuánto pesa el talento frente al azar. Es el mando principal de la dificultad
   const DESTREZA = 0.3;
   function acierto(e, p) {
-    const base = PERSONAS[p.id].acierto + 0.03 * e.mejoras.curso + 0.015 * p.nivel + (p.area ? 0.03 : 0);
+    const base =
+      PERSONAS[p.id].acierto +
+      0.03 * e.mejoras.curso +
+      0.015 * p.nivel +
+      (p.area ? 0.03 : 0) +
+      (e.preparado === e.dia ? 0.1 : 0);
     return 0.4 + (base - 0.4) * DESTREZA * Math.min(1, p.animo / 55); // cansado, acierta como al azar
   }
   const aciertoTorre = (e) =>
@@ -252,6 +261,9 @@ const Motor = (() => {
     e.rival.proxima ??= 0; // día desde el que puede volver a tentar a un cliente
     e.rival.ultimo ??= ''; // a quién tentó la última vez
     e.indultos ??= 0;
+    e.preparado ??= 0; // último día que se preparó
+    e.sanciones ??= 0; // auditorías que han encontrado algo ilegal
+    e.entrada ??= 1; // día en que se llegó a esta fase
     e.idos ??= {}; // día en que se marchó cada cliente
     e.proximaHistoria ??= 0;
     e.taller = (Array.isArray(e.taller) ? e.taller : []).slice(0, 3).map((r) => Taller.limpia(r)); // bots del jugador
@@ -585,7 +597,11 @@ const Motor = (() => {
   const socio = (e) => persona(e, 'leo') || persona(e, 'sara');
   const importe = (e, x) => x * ESCALA[e.fase];
   // Lo que se paga por elegirlo hay que tenerlo. Una multa o una subida de precios (forzoso) llega igual
-  const puedePagar = (e, o) => o.forzoso || !(o.ef?.caja < 0) || e.caja + importe(e, o.ef.caja) >= 0;
+  const puedePagar = (e, o) => {
+    // Con azar, solo es un precio si se paga salga lo que salga
+    const pago = o.ef?.caja ?? Math.max(o.azar?.si.caja ?? 0, o.azar?.no.caja ?? 0);
+    return !!o.forzoso || pago >= 0 || e.caja + importe(e, pago) >= 0;
+  };
   // Fondos que podrían llegar: ni están ya contigo ni se han ido hace poco
   const fondosLibres = (e) =>
     e.cuentas.length >= MAX_CUENTAS[5]
@@ -603,8 +619,10 @@ const Motor = (() => {
   }
   function lanzaEvento(e, azar, di, forzado) {
     let posibles = Object.keys(EVENTOS).filter((id) => eventoPosible(e, id));
-    const nuevos = posibles.filter((id) => !e.eventosVistos.slice(-4).includes(id));
-    if (nuevos.length) posibles = nuevos;
+    // No se repite ninguno de los ocho últimos. Si no queda otro, vuelve el que hace más que no sale
+    const nuevos = posibles.filter((id) => !e.eventosVistos.slice(-8).includes(id));
+    const hace = (id) => e.eventosVistos.lastIndexOf(id);
+    posibles = nuevos.length ? nuevos : posibles.sort((a, b) => hace(a) - hace(b)).slice(0, 1);
     const id = forzado || (posibles.length && elige(azar, posibles));
     e.proximoEvento = e.minuto + 1440 * (e.fase === 2 ? 1.4 : 0.9) + Math.floor(azar() * 500);
     if (!id) return;
@@ -639,7 +657,7 @@ const Motor = (() => {
       animoSocio: (x) => s && anima(s, x),
       sueldoSocio: (x) => s && (s.sueldo += importe(e, x)),
       socioFuera: () => s && despide(e, s.id),
-      investigacion: (x) => (e.investigacion += x),
+      investigacion: (x) => (e.investigacion = Math.max(0, e.investigacion + x)),
       auditoriaEn: (x) => (e.auditoria.dia = Math.max(e.dia, e.auditoria.dia + x)),
       fondoNuevo: () => llegaFondo(e, azar),
       // Historias
@@ -765,7 +783,11 @@ const Motor = (() => {
       return true;
     };
     if (e.fase === 5 && una('rivalOferta', r.fuerza >= 60)) return;
-    if (e.fase === 5 && una('rivalVenta', r.fuerza <= 22 && fondosLibres(e).length > 0)) return;
+    if (
+      e.fase === 5 &&
+      una('rivalVenta', r.fuerza <= 22 && e.dia - e.entrada >= 4 && fondosLibres(e).length > 0)
+    )
+      return;
     if (e.fase === 4 && una('rivalPacto', e.dia % 3 === 0)) return;
     if (una(`rivalRumor`, r.fuerza >= 35 && azar() < 0.3)) return;
     // Tienta a un cliente descontento, sin insistir: ni al mismo dos veces seguidas ni cada pocos días
@@ -948,12 +970,23 @@ const Motor = (() => {
         if (!p.ok) Object.assign(p, { ok: true, texto: `${p.texto}. Omar lo paró a tiempo` });
     }
     const fallos = puntos.filter((p) => !p.ok).length;
-    const multa = Math.round(fallos * gastos(e) * 1.2 * (1 + e.expediente * 0.5));
+    // Lo ilegal se paga según lo que tengas y las veces que te hayan pillado
+    const ilegal = puntos.some((p) => p.id === 'legalidad' && !p.ok);
+    let sancion = 0;
+    if (ilegal) {
+      const parte = Math.min(0.5, 0.06 * (e.expediente + e.sanciones));
+      sancion = Math.round(Math.max(0, e.caja) * parte);
+      e.sanciones++;
+      if (e.sanciones > 1) for (const c of e.cuentas) c.confianza = entre(c.confianza - 6, 0, 100);
+    }
+    const multa = Math.round(fallos * gastos(e) * 1.2 * (1 + e.expediente * 0.5)) + sancion;
     e.caja -= multa;
     const a = e.auditoria;
     if (fallos) a.sucias++;
     else a.limpias++;
-    e.reputacion = entre(e.reputacion + (fallos ? -9 * fallos : 10), 0, 100);
+    // Cuanto mejor te conocen, menos sorprende que lo hagas bien
+    const sube = fallos ? -9 * fallos : e.reputacion < 60 ? 10 : e.reputacion < 80 ? 6 : 3;
+    e.reputacion = entre(e.reputacion + sube, 0, 100);
     e.expediente = 0;
     Object.assign(a, {
       excesos: 0,
@@ -961,7 +994,7 @@ const Motor = (() => {
       dia: e.dia + DIAS_AUDITORIA[e.fase],
       ultima: { dia: e.dia, fallos, multa },
     });
-    return { puntos, fallos, multa };
+    return { puntos, fallos, multa, sancion, sube, sanciones: ilegal ? e.sanciones : 0 };
   }
   function compara(e) {
     const base = suma(e.cuentas, (c) => c.base);
@@ -985,7 +1018,14 @@ const Motor = (() => {
     e.caja -= gasto;
     const auditoria = e.fase >= 3 && e.dia >= e.auditoria.dia ? audita(e) : null;
     if (e.fase >= 3 && e.cuentas.length)
-      e.reputacion = entre(e.reputacion + (media(e.cuentas.map((c) => c.confianza)) - 70) / 12, 0, 100);
+      e.reputacion = entre(
+        // Por encima de 75 se desgasta sola: hay que seguir ganándosela
+        e.reputacion +
+          (media(e.cuentas.map((c) => c.confianza)) - 70) / 12 -
+          Math.max(0, e.reputacion - 75) / 4,
+        0,
+        100,
+      );
     if (e.departamentos)
       e.investigacion += Math.round(
         15 * e.departamentos.investigacion.nivel * (0.6 + 0.4 * e.departamentos.investigacion.presupuesto),
@@ -1101,6 +1141,7 @@ const Motor = (() => {
       return 'Aún no has cumplido los objetivos.';
     e.fase++;
     e.final = '';
+    e.entrada = e.dia;
     e.deuda = e.impagos = e.expediente = 0;
     e.cola = [];
     e.visita = null;
@@ -1134,6 +1175,7 @@ const Motor = (() => {
         Object.keys(DEPARTAMENTOS).map((k) => [k, { nivel: k === 'trading' ? 2 : 1, presupuesto: 1 }]),
       );
       e.crisisDia = e.dia + 5;
+      e.rival.fuerza = Math.max(40, e.rival.fuerza); // también él ha crecido
       // En la torre, cada persona dirige una planta: las cuentas las lleva el equipo entero
       e.cuentas = e.cuentas.filter((c) => c.tipo === 'fondo');
       for (const c of e.cuentas) {
@@ -1315,6 +1357,27 @@ const Motor = (() => {
       e.decisiones++;
       di('bien', `${m.nombre}: hecho.`);
     },
+    // Sube de nivel a quien lleva cuentas. Cada nivel cuesta más: siempre hay en qué gastar
+    formar({ e, di }, { id }) {
+      const p = persona(e, id);
+      if (!p || p.rol !== 'gestor' || e.fase === 5) return 'No se puede formar.';
+      if (p.nivel >= NIVEL_MAXIMO) return 'Ya no puedes enseñarle más.';
+      const precio = precioFormar(p);
+      if (e.experiencia < precio) return 'Te falta experiencia.';
+      e.experiencia -= precio;
+      p.nivel++;
+      e.decisiones++;
+      di('bien', `${PERSONAS[id].nombre} sube al nivel ${p.nivel}.`);
+    },
+    preparar({ e, di }) {
+      if (!PREPARAR[e.fase]) return 'Aquí no hace falta.';
+      if (e.preparado === e.dia) return 'Hoy ya está preparado.';
+      if (e.experiencia < PREPARAR[e.fase]) return 'Te falta experiencia.';
+      e.experiencia -= PREPARAR[e.fase];
+      e.preparado = e.dia;
+      e.decisiones++;
+      di('bien', 'Repasas el día con tu equipo: hoy acertarán más.');
+    },
     comprar({ e, di }, { id }) {
       const m = COMPRAS[id];
       if (m.desde > e.fase || e.compras[id]) return 'Ya lo tienes.';
@@ -1450,6 +1513,8 @@ const Motor = (() => {
       opcional(a.estrategia, (x) => typeof x === 'string'),
     taller: (e, a) => entero(a.indice, 0, 2) && opcional(a.regla, (x) => x !== null && typeof x === 'object'),
     mejorar: (e, a) => tiene(MEJORAS_XP, a.id),
+    formar: (e, a) => tiene(PERSONAS, a.id),
+    preparar: () => true,
     comprar: (e, a) => tiene(COMPRAS, a.id),
     investigar: (e, a) => tiene(TECNOLOGIAS, a.id),
     contratar: (e, a) => tiene(PERSONAS, a.id),
@@ -1629,6 +1694,8 @@ const Motor = (() => {
     CONTENTO,
     METAS,
     PRESTAMO,
+    PREPARAR,
+    NIVEL_MAXIMO,
     MAX_CUENTAS,
     consulta: {
       minuto,
@@ -1648,6 +1715,7 @@ const Motor = (() => {
       ritmo,
       porTrabajo,
       precioMejora,
+      precioFormar,
       numBots,
       capacidad,
       cargaDepartamento,

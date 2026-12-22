@@ -6,7 +6,7 @@ function pantallaControl(J) {
     if (J.fase < 3) return;
     J.$('p-control').innerHTML =
       `<div class="card"><div class="row"><h3>Próxima auditoría</h3><b id="aud"></b></div><div id="checks"></div></div>
-<div class="card"><h3>Reputación</h3><div class="conf"><span class="bar"><i id="rb"></i></span><span id="rn"></span></div><p style="margin-top:6px">Sube con auditorías limpias y clientes contentos. Por debajo de 20, los clientes empiezan a irse.</p></div>
+<div class="card"><h3>Reputación</h3><div class="conf"><span class="bar"><i id="rb"></i></span><span id="rn"></span></div><p style="margin-top:6px">Sube con auditorías limpias y clientes contentos. Por encima de 75 se desgasta sola; por debajo de 20, los clientes empiezan a irse.</p></div>
 <div class="card" id="rivc"><div class="row"><h3>${RIVAL.nombre}, la competencia</h3><b id="rivn"></b></div><div class="conf"><span>Fuerza</span><span class="bar"><i id="rivb" class="mal"></i></span><span id="rivf"></span></div><p style="margin-top:6px">Crece cuando tus clientes pierden dinero y tu reputación baja.</p></div>
 <div class="card"><h3>Cortar pérdidas</h3><p id="cod"></p><div class="seg tres" style="margin:8px 0 0">${[
         [50, 'Pronto'],

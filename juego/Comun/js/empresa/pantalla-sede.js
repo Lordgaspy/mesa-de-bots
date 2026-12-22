@@ -16,7 +16,7 @@ function pantallaSede(J) {
         )
           .map((id) => fila(TECNOLOGIAS[id], `te-${id}`))
           .join('')}`
-      : `<div class="card"><div class="row"><h3>Gastos de cada día</h3><b id="gt"></b></div><p id="gd"></p></div><h2 class="px sec">Con la caja</h2>${comprables.map((id) => fila(COMPRAS[id], `me-${id}`)).join('')}<h2 class="px sec">Con experiencia</h2>${mejorables.map((id) => fila(MEJORAS_XP[id], `mx-${id}`, `<span id="mn-${id}"></span>`)).join('')}`;
+      : `<div class="card"><div class="row"><h3>Gastos de cada día</h3><b id="gt"></b></div><p id="gd"></p></div><h2 class="px sec">Con la caja</h2>${comprables.map((id) => fila(COMPRAS[id], `me-${id}`)).join('')}<h2 class="px sec">Con experiencia</h2>${fila({ nombre: 'Preparar el día', detalle: 'Hoy tu equipo acierta un 3 % más. Una vez al día' }, 'prep')}${mejorables.map((id) => fila(MEJORAS_XP[id], `mx-${id}`, `<span id="mn-${id}"></span>`)).join('')}`;
     const pulsa = (id, tipo, datos) => {
       J.$(id).onclick = () => {
         J.haz(tipo, datos);
@@ -26,6 +26,7 @@ function pantallaSede(J) {
     if (J.TORRE) for (const id in TECNOLOGIAS) pulsa(`te-${id}`, 'investigar', { id });
     else {
       comprables.forEach((id) => pulsa(`me-${id}`, 'comprar', { id }));
+      pulsa('prep', 'preparar', {});
       mejorables.forEach((id) => pulsa(`mx-${id}`, 'mejorar', { id }));
     }
   }
@@ -52,6 +53,9 @@ function pantallaSede(J) {
       J.pon(`me-${id}`, J.E.compras[id] ? 'Comprado' : J.eur(COMPRAS[id].c));
       J.$(`me-${id}`).disabled = !!J.E.compras[id] || J.E.caja < COMPRAS[id].c;
     }
+    const hoy = J.E.preparado === J.E.dia;
+    J.pon('prep', hoy ? 'Hecho hoy' : J.corto(Motor.PREPARAR[J.fase]));
+    J.$('prep').disabled = hoy || J.E.experiencia < Motor.PREPARAR[J.fase];
     for (const id of mejorables) {
       const n = J.E.mejoras[id];
       const lleno = n >= MEJORAS_XP[id].m;

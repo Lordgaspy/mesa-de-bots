@@ -172,6 +172,9 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
   // Contadores y registro
   "ingresos": 0,
   "perdidos": 0,
+  "preparado": 12, // último día que se preparó
+  "sanciones": 0, // auditorías que han encontrado algo ilegal
+  "entrada": 61, // día en que se llegó a esta fase
   "idos": { "alba": 62 }, // día en que se marchó cada cliente
   "llamadas": 0,
   "decisiones": 0,
@@ -201,6 +204,8 @@ texto para el jugador. Cada acción sería un comando de una API, por ejemplo `P
 | `cerrarPosicion`                                               | `cuenta`, `mercado`                                               |
 | `bot`                                                          | `indice`, `mercado` o `estrategia`                                |
 | `taller`                                                       | `indice` (0 a 2), `regla`                                         |
+| `formar`                                                       | `id` de quien lleva cuentas                                       |
+| `preparar`                                                     |                                                                   |
 | `mejorar`, `comprar`, `investigar`                             | `id`                                                              |
 | `contratar`, `despedir`                                        | `id`                                                              |
 | `ascender`                                                     | `id`, `area`                                                      |
