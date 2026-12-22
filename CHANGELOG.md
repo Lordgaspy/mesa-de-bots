@@ -22,6 +22,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - El cierre del día cuenta el contrato en la confianza, explica cuándo un fondo no llega al objetivo y avisa
   si se marcha.
 - Tus gastos y sueldos en la habitación ya no cambian lo que le debes a tu primo.
+- Quien vuelve a disculparse es el cliente que gritó, no otro. Si ya no está, la historia se acaba.
+- A Sara no la intentan fichar cuando ya es socia.
+- El rival espera ocho días entre llamadas y no insiste con el mismo cliente.
+- El fondo que quiere irse tiene nombre, y si le cobras la penalización se marcha.
+- Irene solo denuncia a clientes con empleados.
+- El rumor de Kilovento y el chivatazo de Pixunte esperan a que abra la bolsa.
 - La habitación recuerda qué noticias han salido al volver a abrir la partida.
 
 ## [1.0.0] - 2026-12-20

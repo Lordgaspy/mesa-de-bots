@@ -141,3 +141,89 @@ test('una partida guardada antes de las historias se puede seguir', () => {
   assert.equal(r.error, '');
   assert.equal(r.estado.equipo[0].vinculo, 50);
 });
+
+// ---------- Fallos encontrados jugando ----------
+test('la consecuencia vuelve al mismo cliente; si ya no está, no vuelve', () => {
+  const grita = () => {
+    let e = con(3);
+    e.marcas.rivalLlega = true;
+    e.cuentas[0].confianza = 40; // Carmen, la peor: es quien grita
+    e = dilema(e, 'grito', 0);
+    e.dia = e.memoria[0].dia;
+    e.cuentas[0].confianza = 90; // cuando toca disculparse, la peor es otra
+    return e;
+  };
+  const pasa = (e) => Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
+  const e = pasa(grita());
+  assert.equal(e.cola[0].evento, 'gritoDisculpa');
+  assert.equal(e.cola[0].cuenta, 'carmen');
+  const f = grita();
+  f.cuentas = f.cuentas.slice(1);
+  const g = pasa(f);
+  assert.equal(g.cola.length, 0);
+  assert.equal(g.memoria.length, 0);
+});
+
+// Qué dilemas salen al azar en muchos intentos
+const salen = (e) => {
+  const vistos = new Set();
+  for (let i = 0; i < 400; i++) {
+    const x = Motor.aplica({ ...e, semilla: i * 7919 }, { tipo: 'prueba', que: 'dilema' }).estado;
+    if (x.cola[0]) vistos.add(x.cola[0].evento);
+  }
+  return vistos;
+};
+test('a Sara no la intentan fichar si ya es socia', () => {
+  const e = con(3);
+  assert.ok(salen(e).has('rival'));
+  e.marcas.saraSocia = true;
+  assert.ok(!salen(e).has('rival'));
+  e.equipo.push(Motor.personaNueva('leo'));
+  assert.ok(salen(e).has('rival'), 'a Leo sí');
+});
+
+test('el rival no llama siempre al mismo ni todos los días', () => {
+  let e = con(3);
+  Object.assign(e.marcas, { rivalLlega: true, rivalRumor: true });
+  e.rival.fuerza = 100;
+  const llamadas = [];
+  for (let i = 0; i < 60; i++) {
+    e.cuentas.forEach((c) => Object.assign(c, { confianza: c.id === 'hugo' ? 30 : 45, operaciones: 1 }));
+    Object.assign(e, { momento: 'cerrado', caja: 1e6, minuto: e.dia * 1440 - 340, cola: [] });
+    e.reputacion = 30;
+    e = Motor.aplica(e, { tipo: 'pasarNoche' }).estado;
+    for (const x of e.memoria.filter((m) => m.evento === 'rivalCliente')) llamadas.push([e.dia, x.cuenta]);
+    e.memoria = [];
+  }
+  assert.ok(llamadas.length > 2, `${llamadas.length} llamadas`);
+  for (let i = 1; i < llamadas.length; i++) {
+    assert.ok(llamadas[i][0] - llamadas[i - 1][0] >= 8);
+    assert.notEqual(llamadas[i][1], llamadas[i - 1][1]);
+  }
+});
+
+test('el fondo que quiere irse es un fondo, y al cobrarle se va', () => {
+  const e = con(4);
+  assert.ok(!salen(e).has('rescate'), 'sin fondos no sale');
+  e.cuentas.push(Motor.cuentaNueva('alba', { confianza: 90 }));
+  let x;
+  for (let i = 0; i < 400 && x?.cola[0]?.evento !== 'rescate'; i++)
+    x = Motor.aplica({ ...e, semilla: i * 7919 }, { tipo: 'prueba', que: 'dilema' }).estado;
+  assert.equal(x.cola[0].cuenta, 'alba');
+  const s = Motor.aplica(x, { tipo: 'responder', opcion: 0 }).estado;
+  assert.ok(!s.cuentas.some((c) => c.id === 'alba'));
+  assert.equal(s.perdidos, e.perdidos + 1);
+  assert.equal(s.rival.robados, 0, 'no se lo ha llevado el rival');
+});
+
+test('Irene solo denuncia a quien tiene empleados', () => {
+  const e = con(3, ['irene']);
+  e.marcas.rivalLlega = true;
+  e.memoria = [{ dia: 1, evento: 'irene1', persona: 'irene' }];
+  let x = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
+  assert.equal(x.cola.length, 0, 'ni Carmen ni Hugo tienen un negocio');
+  assert.equal(x.memoria.length, 1, 'se deja para otro día');
+  e.cuentas.push(Motor.cuentaNueva('paco', { confianza: 95 }));
+  x = Motor.aplica(e, { tipo: 'avanzar', minutos: 100 }).estado;
+  assert.equal(x.cola[0].cuenta, 'paco');
+});

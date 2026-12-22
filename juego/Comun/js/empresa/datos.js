@@ -2,7 +2,7 @@
 // En una base de datos, cada lista sería una tabla.
 
 // max: pérdida diaria que tolera (%). min: ganancia diaria que espera (%).
-// fija: euros al día por cuidar su dinero. exito: parte de lo que ganes por encima de su mejor marca.
+// negocio: tiene empleados. fija: euros al día por cuidar su dinero. exito: parte de lo que ganes por encima de su mejor marca.
 const CLIENTES = {
   carmen: {
     nombre: 'Carmen',
@@ -29,6 +29,7 @@ const CLIENTES = {
   paco: {
     nombre: 'Paco',
     detalle: 'Tiene una panadería',
+    negocio: true,
     desde: 2,
     capital: 5000,
     max: 4,
@@ -41,6 +42,7 @@ const CLIENTES = {
   ines: {
     nombre: 'Inés',
     detalle: 'Dueña de una clínica dental',
+    negocio: true,
     desde: 2,
     capital: 9000,
     max: 2.5,
@@ -76,6 +78,7 @@ const CLIENTES = {
   lola: {
     nombre: 'Lola',
     detalle: 'Dueña de tres bares',
+    negocio: true,
     desde: 3,
     capital: 30000,
     max: 4,
@@ -110,6 +113,7 @@ const CLIENTES = {
   estudio: {
     nombre: 'Marín y Asociados',
     detalle: 'Despacho de abogados',
+    negocio: true,
     desde: 3,
     capital: 50000,
     max: 3,
@@ -538,6 +542,7 @@ const NOTICIAS = [
 
 // Dilemas. Los efectos son datos: los interpreta aplicaEfecto() en el motor.
 //   caja: se multiplica por la escala de la fase. dias: días de gastos. apagon: minutos sin operar.
+//   con: a qué clientes puede referirse {peor}: 'fondo' o 'negocio'
 //   leve: lo puede resolver un jefe de operaciones (con la opción `auto`)
 //   azar: { p, si, no, txtSi, txtNo } tira una moneda trucada
 const ESCALA = { 2: 1, 3: 7, 4: 45, 5: 420 };
@@ -739,10 +744,15 @@ const EVENTOS = {
   },
   rescate: {
     fases: [4],
-    titulo: 'Un fondo quiere irse antes de tiempo',
+    con: 'fondo',
+    titulo: '{peor} quiere irse antes de tiempo',
     texto: 'Han cambiado de director y quieren salir. El contrato te permite cobrarles una penalización.',
     opciones: [
-      { t: 'Cobrarles lo firmado', d: 'Ganas {caja}. −8 de reputación', ef: { caja: 45, reputacion: -8 } },
+      {
+        t: 'Cobrarles lo firmado',
+        d: 'Ganas {caja} y se marchan. −8 de reputación',
+        ef: { caja: 45, reputacion: -8, seVaPeor: 1 },
+      },
       {
         t: 'Negociar una salida amable',
         d: 'Cuesta {caja}. +9 de reputación y se quedan',

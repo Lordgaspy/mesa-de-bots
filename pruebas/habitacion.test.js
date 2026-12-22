@@ -7,7 +7,7 @@ const path = require('node:path');
 const codigo = fs.readFileSync(path.join(__dirname, '../juego/Fase1/habitacion/js/motor.js'), 'utf8');
 const m = new Function(
   codigo +
-    ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep,Habitacion}',
+    ';return{A,fresh,step,buy,sell,net,gross,fee,openA,mod,botOn,botOff,hire,work,shop,coffee,shower,tired,review,report,addRep,dilemaListo,Habitacion}',
 )();
 const nada = () => {};
 
@@ -257,4 +257,20 @@ test('al cargar se recuerda qué noticias han salido', () => {
   const S = m.fresh();
   S.nl = [3, 7, 'x', 1.5, null];
   assert.deepEqual(m.Habitacion.carga(S).nl, [3, 7]);
+});
+
+test('un dilema de bolsa espera a que abra, y no salen dos seguidos', () => {
+  const S = m.fresh();
+  S.seen = 2; // el rumor sobre Kilovento, a las 15:30
+  S.t = 931;
+  assert.equal(m.dilemaListo(S), 2);
+  S.t = 1105; // vuelves de trabajar a las 18:25
+  assert.equal(m.dilemaListo(S), -1);
+  S.t = 1440 + 545;
+  assert.equal(m.dilemaListo(S), 2);
+  const T = m.Habitacion.aplica(S, { tipo: 'abreDilema' }).estado;
+  T.t++;
+  assert.equal(m.dilemaListo(T), -1, 'el del examen deja un respiro');
+  T.t += 60;
+  assert.equal(m.dilemaListo(T), 3);
 });

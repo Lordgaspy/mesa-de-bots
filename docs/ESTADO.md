@@ -150,9 +150,9 @@ las comisiones, en tanto por uno (`0.12` es 12 %). `minuto` cuenta desde la medi
 
   // Historias
   "estilo": "prudente", // "" (sin elegir) | prudente | agresiva | automatica
-  "memoria": [{ "dia": 9, "evento": "inspectorCobra", "persona": "" }], // consecuencias pendientes
+  "memoria": [{ "dia": 9, "evento": "inspectorCobra", "persona": "", "cuenta": "" }], // consecuencias pendientes
   "marcas": { "saraSocia": true }, // lo que ya ha pasado; decide el final
-  "rival": { "fuerza": 30, "robados": 0 }, // fuerza de 0 a 100
+  "rival": { "fuerza": 30, "robados": 0, "proxima": 0, "ultimo": "" }, // fuerza de 0 a 100; próxima llamada y a quién fue la última
   "indultos": 0, // auditorías con fallos que se perdonarán
   "proximaHistoria": 0, // minuto desde el que puede salir otra historia
 

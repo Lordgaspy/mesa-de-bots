@@ -14,7 +14,8 @@ iniciaEmpresa({
   ],
   final: {
     titulo: 'El garaje se queda pequeño',
-    texto: 'Tres clientes contentos y un mes de gastos ahorrado. Ya puedes alquilar una oficina de verdad.',
+    texto:
+      'Tres clientes contentos y unos días de gastos ahorrados. Ya puedes alquilar una oficina de verdad.',
     boton: 'Mudarse a la oficina',
   },
 });

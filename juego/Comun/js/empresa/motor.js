@@ -16,6 +16,7 @@ const Motor = (() => {
   // menos arriesga en cada operación
   const PARTE = { 2: [0.35, 0.65, 1], 3: [0.18, 0.34, 0.6], 4: [0.09, 0.18, 0.34], 5: [0.07, 0.14, 0.26] };
   const DIAS_AUDITORIA = { 3: 3, 4: 4, 5: 4 };
+  const DIAS_ENTRE_LLAMADAS = 8; // lo que espera el rival antes de tentar a otro cliente
   const MAX_CUENTAS = { 2: 4, 3: 6, 4: 7, 5: 12 };
   const METAS = {
     2: { contentos: 3, caja: 420 },
@@ -247,6 +248,8 @@ const Motor = (() => {
     e.memoria ??= []; // consecuencias pendientes: { dia, evento, persona }
     e.marcas ??= {}; // lo que ha pasado y no se olvida
     e.rival ??= { fuerza: 30, robados: 0 };
+    e.rival.proxima ??= 0; // día desde el que puede volver a tentar a un cliente
+    e.rival.ultimo ??= ''; // a quién tentó la última vez
     e.indultos ??= 0;
     e.proximaHistoria ??= 0;
     e.taller = (Array.isArray(e.taller) ? e.taller : []).slice(0, 3).map((r) => Taller.limpia(r)); // bots del jugador
@@ -570,6 +573,10 @@ const Motor = (() => {
 
   // ---------- Dilemas ----------
   const peorCuenta = (e) => [...e.cuentas].sort((a, b) => a.confianza - b.confianza)[0];
+  // De quién habla un dilema: el cliente más descontento de los que encajan (con: 'fondo' o 'negocio')
+  const encajaCliente = (c, con) =>
+    !con || c.tipo === 'fondo' || (con === 'negocio' && !!ficha(c.id).negocio);
+  const deQuien = (e, v) => peorCuenta({ cuentas: e.cuentas.filter((c) => encajaCliente(c, v.con)) });
   const socio = (e) => persona(e, 'leo') || persona(e, 'sara');
   const importe = (e, x) => x * ESCALA[e.fase];
   function eventoPosible(e, id) {
@@ -577,7 +584,9 @@ const Motor = (() => {
     if (v.oculto) return false;
     if (!v.fases.includes(e.fase) || (v.unico && e.eventosVistos.includes(id))) return false;
     if (v.pide === 'socio' && !socio(e)) return false;
-    return !(v.evita && e.compras[v.evita]) && (!v.titulo.includes('{peor}') || e.cuentas.length > 0);
+    // Cuando Sara ya es socia, nadie se la puede llevar
+    if (id === 'rival' && socio(e).id === 'sara' && e.marcas.saraSocia) return false;
+    return !(v.evita && e.compras[v.evita]) && (!v.titulo.includes('{peor}') || !!deQuien(e, v));
   }
   function lanzaEvento(e, azar, di, forzado) {
     let posibles = Object.keys(EVENTOS).filter((id) => eventoPosible(e, id));
@@ -598,7 +607,7 @@ const Motor = (() => {
         `${PERSONAS[ops.id].nombre} resuelve: ${v.titulo.toLowerCase()}. ${o.t}. ${txt}`.trim(),
       );
     }
-    e.cola.push({ tipo: 'dilema', evento: id, cuenta: peorCuenta(e)?.id || '' });
+    e.cola.push({ tipo: 'dilema', evento: id, cuenta: deQuien(e, v)?.id || '' });
   }
   function aplicaEfecto(e, ef, azar, q = {}) {
     const peor = cuentaDe(e, q.cuenta) || peorCuenta(e);
@@ -629,10 +638,14 @@ const Motor = (() => {
       rival: (x) => (e.rival.fuerza = entre(e.rival.fuerza + x, 0, 100)),
       vende: () => (e.final = 'vendida'),
       fijaPeor: (x) => peor && (peor.fija = Math.round(peor.fija * x)),
-      pierdePeor: () => {
+      seVaPeor: () => {
         if (!peor) return;
         e.cuentas = e.cuentas.filter((c) => c !== peor);
         e.perdidos++;
+      },
+      pierdePeor: () => {
+        if (!peor) return;
+        reglas.seVaPeor();
         e.rival.robados++;
       },
       vinculo: (x) => quien && (quien.vinculo = entre(quien.vinculo + x, 0, 100)),
@@ -645,7 +658,7 @@ const Motor = (() => {
     for (const k in ef) reglas[k](ef[k]);
   }
   function resuelve(e, opcion, azar, q = {}) {
-    if (opcion.luego) recuerda(e, opcion.luego.evento, opcion.luego.dias, q.persona);
+    if (opcion.luego) recuerda(e, opcion.luego.evento, opcion.luego.dias, q.persona, q.cuenta);
     if (!opcion.azar) {
       aplicaEfecto(e, opcion.ef, azar, q);
       return '';
@@ -687,8 +700,8 @@ const Motor = (() => {
   }
 
   // ---------- Historias: memoria, personas y rival ----------
-  function recuerda(e, evento, dias, quien = '') {
-    e.memoria.push({ dia: e.dia + dias, evento, persona: quien });
+  function recuerda(e, evento, dias, quien = '', cuenta = '') {
+    e.memoria.push({ dia: e.dia + dias, evento, persona: quien, cuenta });
   }
   // Saca la primera consecuencia que toque hoy, si todavía tiene sentido
   function cuentaHistoria(e) {
@@ -702,9 +715,15 @@ const Motor = (() => {
     const v = EVENTOS[x.evento];
     const quien = v.quien || x.persona || '';
     if (v.quien && !persona(e, v.quien)) return; // ya no trabaja aquí
-    if (v.titulo.includes('{peor}') && !e.cuentas.length) return;
+    let cliente = deQuien(e, v);
+    if (`${v.titulo} ${v.texto}`.includes('{peor}')) {
+      // Si la historia empezó con un cliente, es ese y no otro. Si se ha ido, se acaba aquí
+      if (x.cuenta) cliente = cuentaDe(e, x.cuenta);
+      if (x.cuenta && !cliente) return;
+      if (!cliente) return void e.memoria.push({ ...x, dia: e.dia + 2 }); // ya aparecerá alguien que encaje
+    }
     e.proximaHistoria = e.minuto + 200;
-    e.cola.push({ tipo: 'dilema', evento: x.evento, cuenta: peorCuenta(e)?.id || '', persona: quien });
+    e.cola.push({ tipo: 'dilema', evento: x.evento, cuenta: cliente?.id || '', persona: quien });
   }
   // Cada mañana: alguien puede empezar su historia, y el rival mueve ficha
   function amaneceHistoria(e, azar, rendimiento) {
@@ -735,9 +754,13 @@ const Motor = (() => {
     if (e.fase === 5 && una('rivalVenta', r.fuerza <= 22)) return;
     if (e.fase === 4 && una('rivalPacto', e.dia % 3 === 0)) return;
     if (una(`rivalRumor`, r.fuerza >= 35 && azar() < 0.3)) return;
-    const debil = peorCuenta(e);
-    if (debil && debil.confianza < 55 && !e.marcas.pacto && azar() < 0.1 + r.fuerza / 250)
-      recuerda(e, 'rivalCliente', 0);
+    // Tienta a un cliente descontento, sin insistir: ni al mismo dos veces seguidas ni cada pocos días
+    if (e.marcas.pacto || e.dia < r.proxima) return;
+    const debil = peorCuenta({ cuentas: e.cuentas.filter((c) => c.id !== r.ultimo) });
+    if (!debil || debil.confianza >= 55 || azar() >= 0.1 + r.fuerza / 250) return;
+    r.proxima = e.dia + DIAS_ENTRE_LLAMADAS;
+    r.ultimo = debil.id;
+    recuerda(e, 'rivalCliente', 0, '', debil.id);
   }
 
   // ---------- Un minuto de juego ----------
@@ -1190,7 +1213,10 @@ const Motor = (() => {
       if (q.tipo === 'queja') return !!persona(e, q.persona);
       if (q.tipo !== 'dilema') return true;
       const v = EVENTOS[q.evento];
-      return !(v.quien && !persona(e, v.quien)) && !(v.titulo.includes('{peor}') && !cuentaDe(e, q.cuenta));
+      return (
+        !(v.quien && !persona(e, v.quien)) &&
+        !(`${v.titulo} ${v.texto}`.includes('{peor}') && !cuentaDe(e, q.cuenta))
+      );
     });
     return e;
   }

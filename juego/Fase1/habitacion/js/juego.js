@@ -792,11 +792,10 @@ const Snd = creaSonido();
         bed();
         break;
       }
-      const d = D[S.seen];
-      if (d && S.t >= d.t) {
-        const dilema = S.seen;
+      const dilema = dilemaListo(S);
+      if (dilema >= 0) {
         haz('abreDilema');
-        choose(d, dilema);
+        choose(D[dilema], dilema);
       } else if (S.pal === null && S.rep >= 45 && S.bot.own) choose(PAL, 'socio');
     }
     if (now - saved > 5000) {

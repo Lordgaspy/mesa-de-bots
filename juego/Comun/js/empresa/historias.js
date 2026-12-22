@@ -337,6 +337,7 @@ const HISTORIAS = {
   // ---------- El resto del equipo ----------
   irene1: {
     quien: 'irene',
+    con: 'negocio',
     titulo: 'Irene ha encontrado algo',
     texto: 'Antes era periodista. Tiene pruebas de que {peor} no paga a sus empleados.',
     opciones: [

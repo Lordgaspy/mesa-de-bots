@@ -113,6 +113,7 @@ function fresh() {
     h0: 1000,
     peak: 1000,
     seen: 0,
+    dd: 0, // minuto del último dilema
     due: null,
     rum: null,
     bad: 0,
@@ -606,6 +607,7 @@ const D = [
   },
   {
     t: 930,
+    bolsa: 3, // solo con Kilovento cotizando
     q: 'Un rumor en el foro',
     x: 'Dicen que Kilovento anunciará un contrato enorme antes del cierre. Nadie aporta pruebas.',
     o: [
@@ -654,6 +656,7 @@ const D = [
   },
   {
     t: 2010,
+    bolsa: 1,
     q: 'Un chivatazo de verdad',
     x: 'Un conocido trabaja en Pixunte y te cuenta los resultados antes de que se publiquen. Son muy buenos. Usar información privilegiada es ilegal.',
     o: [
@@ -677,6 +680,12 @@ const D = [
     ],
   },
 ];
+// Índice del dilema que toca ahora, o -1. Los de bolsa esperan a que abra, y entre dos hay un respiro
+const dilemaListo = (S) => {
+  const d = D[S.seen];
+  const listo = d && S.t >= d.t && S.t >= S.dd + 45 && (d.bolsa == null || openA(S, d.bolsa));
+  return listo ? S.seen : -1;
+};
 const PAL = {
   q: '¿Te asocias con alguien?',
   x: 'Ya se habla de ti en clase y dos amigos quieren entrar. Quien elijas vendrá contigo al garaje. Le das 40 € para empezar.',
@@ -798,6 +807,7 @@ const ACCIONES = {
   },
   abreDilema: (S) => {
     S.seen++;
+    S.dd = S.t;
   },
   decidir: (S, a) => {
     const d = a.dilema === 'socio' ? PAL : D[a.dilema];
