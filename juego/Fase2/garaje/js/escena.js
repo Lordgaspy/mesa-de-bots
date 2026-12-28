@@ -243,7 +243,7 @@ const garaje = (s) => {
         g.fillStyle = luz ? '#ff8fb0' : '#3a241a';
         g.font = '600 58px "Pixelify Sans",Nunito,sans-serif';
         g.textAlign = 'center';
-        g.fillText('MESA DE BOTS', 220, 67);
+        g.fillText('LUCRUM', 220, 67);
       });
   const carT = rotulo(0),
     neoT = rotulo(1);
@@ -265,7 +265,7 @@ const garaje = (s) => {
         g.fillStyle = l ? '#ff8fb0' : '#3a241a';
         g.font = '600 58px "Pixelify Sans",Nunito,sans-serif';
         g.textAlign = 'center';
-        g.fillText('MESA DE BOTS', 220, 67);
+        g.fillText('LUCRUM', 220, 67);
         t.needsUpdate = true;
       }
     })

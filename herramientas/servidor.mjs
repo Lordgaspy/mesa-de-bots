@@ -68,5 +68,5 @@ export function arranca(puerto = 8000) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const puerto = Number(process.argv[2]) || 8000;
   await arranca(puerto);
-  console.log(`Mesa de bots en http://localhost:${puerto} (Ctrl+C para parar)`);
+  console.log(`Lucrum en http://localhost:${puerto} (Ctrl+C para parar)`);
 }

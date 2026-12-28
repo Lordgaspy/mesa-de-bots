@@ -226,7 +226,7 @@ function pantallaCierre(J) {
       'Copiar mi resultado',
       aviso,
       () => {
-        const texto = `Mesa de bots: ${titulo}, en ${J.E.dia} días. ${resumen().join('. ')}. ${WEB}`;
+        const texto = `Lucrum: ${titulo}, en ${J.E.dia} días. ${resumen().join('. ')}. ${WEB}`;
         const listo = (t) => $abierto() && ensena(t);
         ensena(aviso);
         // Sin permiso para usar el portapapeles se avisa, sin romper nada

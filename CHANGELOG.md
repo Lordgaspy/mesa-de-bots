@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- El juego pasa a llamarse **Lucrum** («ganancia» en latín). Antes era Mesa de bots. La dirección, el
+  repositorio y las partidas guardadas siguen igual.
+
 ## [1.2.0] - 2026-12-22
 
 Segunda revisión: los fallos que quedaban al intentar romper el juego. 122 pruebas del motor y 32 en Chrome.
