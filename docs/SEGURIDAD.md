@@ -1,6 +1,6 @@
 # Seguridad
 
-Mesa de bots no maneja dinero real ni datos personales, y no se conecta a internet. Aun así, está pensado
+Lucrum no maneja dinero real ni datos personales, y no se conecta a internet. Aun así, está pensado
 para que su motor acabe en un servidor (Java, Spring Boot y PostgreSQL), donde cualquiera podría mandarle
 acciones. Estas son las defensas y las pruebas que las vigilan.
 

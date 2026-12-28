@@ -1,4 +1,4 @@
-# 📈 Mesa de bots
+# 📈 Lucrum
 
 🇬🇧 [English version](README.en.md)
 
@@ -25,7 +25,7 @@ Todo el dinero es ficticio y los precios son simulados: no es una herramienta de
 
 Soy estudiante de **1.º de Desarrollo de Aplicaciones Multiplataforma (DAM)** y este es **mi segundo juego**,
 después de [Vortex Arena](https://github.com/Lordgaspy/vortex-arena), un juego de combates de peonzas en Java 21.
-Mesa de bots nació de un
+Lucrum nació de un
 vídeo de una oficina 3D llena de bots de trading: quería saber si se podía convertir en un juego que
 enganchara y que, a la vez, enseñara cómo funciona de verdad el trading con bots.
 
@@ -190,7 +190,7 @@ El motor no sabe que existe una pantalla, y por eso se puede probar y simular si
 ## IA y algoritmos (curso de IA)
 
 Entre septiembre y noviembre de 2026 hice el curso **IFCT155PO, _Introducción a la Inteligencia
-Artificial y los Algoritmos_** (180 h). En Mesa de bots lo apliqué a lo que hace un bot de trading y a
+Artificial y los Algoritmos_** (180 h). En Lucrum lo apliqué a lo que hace un bot de trading y a
 cómo se evalúa si de verdad funciona.
 
 | Tema del curso                 | Dónde está en el código                                                                   | Qué hace                                                                                                                                                                                           |

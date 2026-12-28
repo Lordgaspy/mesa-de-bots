@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Objetivo: que Mesa de bots se juegue entero desde el navegador (GitHub Pages) y se pueda descargar, que
+Objetivo: que Lucrum se juegue entero desde el navegador (GitHub Pages) y se pueda descargar, que
 enganche desde el primer minuto y que sirva como proyecto de portfolio. Cada paso va en su rama, con sus
 pruebas, y solo se fusiona con todo en verde.
 

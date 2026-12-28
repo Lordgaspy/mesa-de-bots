@@ -45,7 +45,7 @@ for (const [ruta, nombre] of FASES) {
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="${POLITICA}" />
-    <title>Mesa de bots: ${nombre}</title>
+    <title>Lucrum: ${nombre}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link
       rel="icon"

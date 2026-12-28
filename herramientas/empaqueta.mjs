@@ -13,7 +13,7 @@ cpSync(join(RAIZ, 'juego'), DESTINO, { recursive: true, filter: (f) => !f.endsWi
 
 writeFileSync(
   join(DESTINO, 'LEEME.txt'),
-  `Mesa de bots
+  `Lucrum
 ============
 
 Para jugar, abre index.html con Chrome, Edge o Brave (doble clic o arrástralo a la ventana).

@@ -23,7 +23,7 @@ jobs:
       - run: cd dist && zip -qr "../mesa-de-bots-${GITHUB_REF_NAME}.zip" .
       - run: >
           gh release create "$GITHUB_REF_NAME" "mesa-de-bots-${GITHUB_REF_NAME}.zip"
-          --title "Mesa de bots $GITHUB_REF_NAME"
+          --title "Lucrum $GITHUB_REF_NAME"
           --notes "Descarga el zip, descomprímelo y abre index.html con Chrome, Edge o Brave. No hace falta instalar nada."
         env:
           GH_TOKEN: ${{ github.token }}

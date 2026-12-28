@@ -1,6 +1,6 @@
 # Historia del proyecto
 
-Cómo pasó Mesa de bots de una idea a una versión 1.0, con los fallos que encontré por el camino y cómo los
+Cómo pasó Lucrum (hasta diciembre de 2026, «Mesa de bots») de una idea a una versión 1.0, con los fallos que encontré por el camino y cómo los
 resolví.
 
 ## La idea

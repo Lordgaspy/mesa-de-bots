@@ -295,7 +295,7 @@ const torre = (s) => {
     g.fillStyle = '#ff8fb0';
     g.font = '600 58px "Pixelify Sans",Nunito,sans-serif';
     g.textAlign = 'center';
-    g.fillText('MESA DE BOTS', 220, 67);
+    g.fillText('LUCRUM', 220, 67);
     letrero.needsUpdate = true;
   };
   escribe();

@@ -170,11 +170,11 @@ const Guardado = (() => {
     try {
       datos = JSON.parse(texto);
     } catch {
-      return 'Ese archivo no es una partida de Mesa de bots.';
+      return 'Ese archivo no es una partida de Lucrum.';
     }
     const p = datos?.juego === 'mesa-de-bots' ? datos.partida : null;
     if (!p || typeof p !== 'object' || Array.isArray(p) || p.version !== 2 || !limpio(p))
-      return 'Ese archivo no es una partida de Mesa de bots.';
+      return 'Ese archivo no es una partida de Lucrum.';
     // Dentro de una fase de empresa se revisa entera antes de tocar nada; en la habitación, al abrirla
     if (typeof Motor !== 'undefined' && p.empresa && typeof p.empresa === 'object') {
       const motivo = Motor.valida(p.empresa);

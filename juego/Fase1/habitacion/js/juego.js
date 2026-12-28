@@ -453,7 +453,7 @@ const Snd = creaSonido();
       pal = ['', 'Leo', 'Sara'][S.pal] || '',
       bi = S.adv.map((v, k) => [v.tot ? v.ok / v.tot : -1, k]).sort((x, y) => y[0] - x[0])[0],
       txt =
-        `Mesa de bots, nivel 1: ${R.t} (${nf(R.m, 1)}). ` +
+        `Lucrum, nivel 1: ${R.t} (${nf(R.m, 1)}). ` +
         R.g.map((x) => `${x[0]} ${nf(x[1], 1)}`).join(', ') +
         `. ${mins(S.secs)} de juego.`;
     haz('nota');
