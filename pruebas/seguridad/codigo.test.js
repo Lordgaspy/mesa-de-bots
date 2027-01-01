@@ -40,8 +40,9 @@ const ENLACES = {
   'juego/Comun/js/empresa/pantalla-cierre.js': [
     'https://github.com/Lordgaspy/mesa-de-bots',
     'https://lordgaspy.github.io/mesa-de-bots/',
-  ],
-};
+      ],
+  'juego/index.html':  ['https://lordgaspy.goatcounter.com/count',  'https://gc.zgo.at/count.js'],
+    };
 test('el juego no se conecta a ningún sitio de fuera', () => {
   for (const r of [...JUEGO, ...PAGINAS]) {
     const urls = lee(r).match(/https?:\/\/[^\s'"`)]+/g) || [];
